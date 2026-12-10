@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Amani Dental Care — AI Voice Receptionist</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-bar">
+      <div class="brand">
+        <div id="brandBadge" class="brand-badge">AD</div>
+        <div>
+          <h1 id="clinicName">Amani Dental Care</h1>
+          <p id="clinicMeta" class="subtitle">Loading clinic details...</p>
+        </div>
+      </div>
+      <div class="status-group">
+        <span id="aiModeBadge" class="pill pill-neutral">Checking AI...</span>
+        <span class="pill pill-sprint">Sprint 5: Full MVP</span>
+      </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <nav class="tab-bar">
+      <button class="tab-btn active" data-tab="call">Live Voice Call</button>
+      <button class="tab-btn" data-tab="dashboard">
+        Clinic Dashboard <span id="bookingCountBadge" class="tab-badge">0</span>
+      </button>
+      <button class="tab-btn" data-tab="settings">Clinic Settings &amp; AI Brain</button>
+    </nav>
+
+    <!-- TAB 1: LIVE VOICE CALL -->
+    <section id="tab-call" class="tab-panel">
+      <div class="call-layout">
+        <!-- Left: Phone Call Controls -->
+        <section class="card phone-card">
+          <div class="phone-header">
+            <span id="callStatusDot" class="dot dot-idle"></span>
+            <span id="callStatusText" class="status-label">Ready to call Grace</span>
+            <span id="callTimer" class="call-timer">00:00</span>
+          </div>
+
+          <div class="avatar-stage">
+            <div id="voiceRing" class="voice-ring">
+              <div id="avatarLetter" class="avatar-circle">G</div>
+            </div>
+            <h2 id="receptionistTitle">Grace — AI Receptionist</h2>
+            <p id="voiceHint" class="voice-hint">Click "Start Voice Call" and speak naturally into your microphone.</p>
+          </div>
+
+          <div class="call-controls">
+            <button id="callToggleBtn" class="btn btn-primary btn-lg">Start Voice Call</button>
+            <button id="micBtn" class="btn btn-secondary" disabled>Tap to Speak</button>
+          </div>
+
+          <div class="toggles-row">
+            <label class="toggle">
+              <input type="checkbox" id="autoListenToggle" checked />
+              <span>Hands-free auto-listen</span>
+            </label>
+            <label class="toggle">
+              <input type="checkbox" id="speakToggle" checked />
+              <span>Speak replies aloud</span>
+            </label>
+          </div>
+
+          <div id="micWarning" class="notice hidden"></div>
+
+          <div class="quick-prompts">
+            <p class="section-label">Quick test phrases (click to try)</p>
+            <div class="chip-row">
+              <button class="chip" data-text="How much is teeth cleaning?">Teeth cleaning price?</button>
+              <button class="chip" data-text="Do you accept Jubilee insurance?">Jubilee insurance?</button>
+              <button class="chip" data-text="Where are you located?">Clinic location?</button>
+              <button class="chip" data-text="I want to book an appointment">Book appointment</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Right: Live Transcript & Booking Confirmation -->
+        <section class="card transcript-card">
+          <div class="transcript-header">
+            <h3>Live Call Transcript</h3>
+            <button id="clearBtn" class="btn btn-ghost btn-sm">New Session</button>
+          </div>
+
+          <div id="transcriptList" class="transcript-list">
+            <div class="empty-state">
+              Start a voice call (or type below) to test Grace answering clinic questions and booking appointments.
+            </div>
+          </div>
+
+          <div id="bookingBanner" class="booking-banner hidden">
+            <div class="booking-banner-title">Appointment Saved to Clinic Diary</div>
+            <div id="bookingDetails" class="booking-details"></div>
+            <div class="sms-box">
+              <div class="sms-label">Instant SMS Confirmation Preview</div>
+              <p id="smsText"></p>
+            </div>
+          </div>
+
+          <form id="textForm" class="text-input-row">
+            <input
+              type="text"
+              id="textInput"
+              placeholder="Or type what you want to say to Grace..."
+              autocomplete="off"
+            />
+            <button type="submit" class="btn btn-primary">Send</button>
+          </form>
+        </section>
+      </div>
+    </section>
+
+    <!-- TAB 2: CLINIC DASHBOARD -->
+    <section id="tab-dashboard" class="tab-panel hidden">
+      <div class="stats-grid">
+        <div class="card stat-card">
+          <div class="stat-label">Total Appointments</div>
+          <div id="statTotalApts" class="stat-value">0</div>
+        </div>
+        <div class="card stat-card">
+          <div class="stat-label">Confirmed Bookings</div>
+          <div id="statConfirmedApts" class="stat-value stat-green">0</div>
+        </div>
+        <div class="card stat-card">
+          <div class="stat-label">AI Calls Handled</div>
+          <div id="statTotalCalls" class="stat-value stat-blue">0</div>
+        </div>
+        <div class="card stat-card">
+          <div class="stat-label">Open Slots Tomorrow</div>
+          <div id="statOpenSlots" class="stat-value">0</div>
+        </div>
+      </div>
+
+      <div class="dashboard-grid">
+        <section class="card">
+          <div class="panel-header">
+            <div>
+              <h3>Booked Appointments</h3>
+              <p class="subtitle">Updates live whenever Grace books a patient on a call</p>
+            </div>
+            <button id="refreshDashBtn" class="btn btn-ghost btn-sm">Refresh</button>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ID &amp; Patient</th>
+                  <th>Service</th>
+                  <th>Date &amp; Time</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="appointmentsTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="panel-header">
+            <div>
+              <h3>Recent AI Call Logs</h3>
+              <p class="subtitle">Every call summary &amp; transcript saved automatically</p>
+            </div>
+          </div>
+          <div id="callLogsList" class="call-logs-list"></div>
+        </section>
+      </div>
+    </section>
+
+    <!-- TAB 3: CLINIC SETTINGS & AI BRAIN -->
+    <section id="tab-settings" class="tab-panel hidden">
+      <div class="settings-grid">
+        <section class="card">
+          <h3>Clinic Profile (Customize for Any Client Pitch)</h3>
+          <p class="subtitle" style="margin-bottom: 16px;">
+            Edit these details and save — Grace immediately uses the updated clinic facts on her very next call.
+          </p>
+          <form id="clinicSettingsForm" class="settings-form">
+            <label class="field">
+              <span>Clinic Name</span>
+              <input type="text" id="setClinicName" required />
+            </label>
+            <label class="field">
+              <span>AI Receptionist Name</span>
+              <input type="text" id="setReceptionistName" required />
+            </label>
+            <label class="field">
+              <span>Location / Address</span>
+              <input type="text" id="setLocation" required />
+            </label>
+            <label class="field">
+              <span>Clinic Phone Number</span>
+              <input type="text" id="setPhone" required />
+            </label>
+            <label class="field">
+              <span>Working Hours</span>
+              <input type="text" id="setHours" required />
+            </label>
+            <label class="field">
+              <span>Accepted Insurance</span>
+              <input type="text" id="setInsurance" required />
+            </label>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">Save Clinic Profile</button>
+              <span id="clinicSaveMsg" class="save-msg"></span>
+            </div>
+          </form>
+        </section>
+
+        <section class="card">
+          <h3>Upgrade to Live Google Gemini AI (Optional)</h3>
+          <p class="subtitle" style="margin-bottom: 14px;">
+            Without a key, Grace runs in fast Built-in Smart Mode. Paste a free Google Gemini API key below to unlock full natural English, Swahili, and Sheng conversation!
+          </p>
+          <form id="geminiForm" class="settings-form">
+            <label class="field">
+              <span>Google Gemini API Key (kept in memory only, never saved to Git)</span>
+              <input type="password" id="geminiKeyInput" placeholder="AIza..." autocomplete="off" />
+            </label>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">Activate Gemini AI</button>
+              <button type="button" id="clearGeminiBtn" class="btn btn-secondary">Switch to Built-in Mode</button>
+            </div>
+            <span id="geminiSaveMsg" class="save-msg"></span>
+          </form>
+
+          <div class="roadmap-box">
+            <h4>Services Currently Loaded</h4>
+            <ul id="servicesPreviewList" class="services-list"></ul>
+          </div>
+        </section>
+      </div>
+    </section>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
