@@ -47,6 +47,7 @@ const setHoursEl = document.getElementById('setHours');
 const setInsuranceEl = document.getElementById('setInsurance');
 const clinicSaveMsgEl = document.getElementById('clinicSaveMsg');
 const geminiForm = document.getElementById('geminiForm');
+const geminiStatusBoxEl = document.getElementById('geminiStatusBox');
 const geminiKeyInputEl = document.getElementById('geminiKeyInput');
 const clearGeminiBtn = document.getElementById('clearGeminiBtn');
 const geminiSaveMsgEl = document.getElementById('geminiSaveMsg');
@@ -61,6 +62,7 @@ let history = [];
 let bookedAppointment = null;
 let recognition = null;
 let isListening = false;
+let activeUtterance = null; // Prevent Chrome/Edge from garbage-collecting TTS mid-speech
 
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
@@ -105,9 +107,11 @@ async function loadState() {
     if (state.aiMode === 'gemini') {
       aiModeBadgeEl.textContent = 'Gemini AI Live';
       aiModeBadgeEl.className = 'pill pill-live';
+      if (geminiStatusBoxEl) geminiStatusBoxEl.classList.remove('hidden');
     } else {
       aiModeBadgeEl.textContent = 'Built-in Smart Mode';
       aiModeBadgeEl.className = 'pill pill-live';
+      if (geminiStatusBoxEl) geminiStatusBoxEl.classList.add('hidden');
     }
 
     renderDashboard(state);
@@ -331,32 +335,102 @@ function appendBubble(role, text) {
 function pickNaturalVoice() {
   const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
   if (!voices.length) return null;
+  // Prefer reliable local OS voices first so Edge/Chrome never silently drop audio on turn 2+
+  const localEn = voices.filter((v) => v.localService && v.lang && v.lang.startsWith('en'));
+  const preferredLocal =
+    localEn.find((v) => /zira|hazel|susan|samantha|aria|jenny|female/i.test(v.name)) ||
+    localEn[0];
+  if (preferredLocal) return preferredLocal;
+
   return (
-    voices.find((v) => /aria|jenny|zira|samantha|google us english|google uk english female/i.test(v.name)) ||
+    voices.find((v) => /aria|jenny|zira|samantha|google us english/i.test(v.name)) ||
     voices.find((v) => v.lang && v.lang.startsWith('en')) ||
     voices[0]
   );
 }
 
 function speakText(text, onDone) {
-  if (!speakToggle.checked || !window.speechSynthesis) {
+  if (!speakToggle.checked || !window.speechSynthesis || !text) {
     if (onDone) onDone();
     return;
   }
 
-  window.speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(text);
-  const voice = pickNaturalVoice();
-  if (voice) utterance.voice = voice;
-  utterance.rate = 1.02;
-  utterance.pitch = 1.0;
+  // Make sure microphone is completely released before speaking (fixes Windows/Edge mute bug)
+  stopListening();
 
-  setCallState('speaking', `${clinic?.receptionistName || 'Grace'} is speaking...`);
+  let finished = false;
+  const finishOnce = () => {
+    if (finished) return;
+    finished = true;
+    activeUtterance = null;
+    if (onDone) setTimeout(onDone, 350); // Brief pause before re-opening mic
+  };
 
-  utterance.onend = () => { if (onDone) onDone(); };
-  utterance.onerror = () => { if (onDone) onDone(); };
+  try {
+    window.speechSynthesis.cancel();
+  } catch {
+    // ignore
+  }
 
-  window.speechSynthesis.speak(utterance);
+  // Wait 200ms after cancel() so Chromium doesn't silently drop the new utterance
+  setTimeout(() => {
+    const startUtterance = (useDefaultVoice) => {
+      const utterance = new SpeechSynthesisUtterance(text);
+      activeUtterance = utterance;
+
+      if (!useDefaultVoice) {
+        const voice = pickNaturalVoice();
+        if (voice) utterance.voice = voice;
+      }
+      utterance.lang = 'en-US';
+      utterance.rate = 1.0;
+      utterance.pitch = 1.0;
+
+      let started = false;
+      const startGuard = setTimeout(() => {
+        if (!started && !finished) {
+          if (!useDefaultVoice) {
+            // Retry once with browser default voice if the chosen voice stalled
+            window.speechSynthesis.cancel();
+            setTimeout(() => startUtterance(true), 120);
+          } else {
+            finishOnce();
+          }
+        }
+      }, 1800);
+
+      utterance.onstart = () => {
+        started = true;
+        clearTimeout(startGuard);
+        setCallState('speaking', `${clinic?.receptionistName || 'Grace'} is speaking...`);
+      };
+
+      utterance.onend = () => {
+        clearTimeout(startGuard);
+        finishOnce();
+      };
+
+      utterance.onerror = () => {
+        clearTimeout(startGuard);
+        if (!useDefaultVoice && !started) {
+          setTimeout(() => startUtterance(true), 120);
+        } else {
+          finishOnce();
+        }
+      };
+
+      setCallState('speaking', `${clinic?.receptionistName || 'Grace'} is speaking...`);
+      try {
+        window.speechSynthesis.resume();
+        window.speechSynthesis.speak(utterance);
+      } catch {
+        clearTimeout(startGuard);
+        finishOnce();
+      }
+    };
+
+    startUtterance(false);
+  }, 200);
 }
 
 function startListening() {
@@ -408,8 +482,14 @@ function startListening() {
 }
 
 function stopListening() {
-  if (recognition && isListening) {
-    try { recognition.stop(); } catch { /* ignore */ }
+  if (recognition) {
+    try {
+      recognition.onend = null;
+      recognition.onerror = null;
+      recognition.onresult = null;
+      recognition.abort();
+    } catch { /* ignore */ }
+    recognition = null;
   }
   isListening = false;
   micBtn.textContent = 'Tap to Speak';

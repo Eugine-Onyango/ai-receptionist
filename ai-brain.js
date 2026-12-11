@@ -69,21 +69,42 @@ OR when confirming a completed booking:
 async function askGemini(apiKey, history, userMessage, clinic) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`;
 
-  const contents = [];
-  for (const item of history.slice(-12)) {
-    contents.push({
-      role: item.role === 'assistant' ? 'model' : 'user',
-      parts: [{ text: item.text }]
-    });
+  // Build clean alternating user/model turns (Gemini requires starting with 'user' and no duplicate trailing user turn)
+  const rawTurns = Array.isArray(history) ? history.slice(-12) : [];
+  const cleaned = [];
+  for (const item of rawTurns) {
+    const role = item.role === 'assistant' ? 'model' : 'user';
+    const text = String(item.text || '').trim();
+    if (!text) continue;
+    // Skip any leading model greeting before the first user turn
+    if (cleaned.length === 0 && role === 'model') continue;
+    // Merge consecutive same-role messages so roles strictly alternate
+    if (cleaned.length > 0 && cleaned[cleaned.length - 1].role === role) {
+      cleaned[cleaned.length - 1].parts[0].text += '\n' + text;
+    } else {
+      cleaned.push({ role, parts: [{ text }] });
+    }
   }
-  contents.push({ role: 'user', parts: [{ text: userMessage }] });
+
+  const trimmedUser = String(userMessage || '').trim();
+  if (
+    cleaned.length === 0 ||
+    cleaned[cleaned.length - 1].role !== 'user' ||
+    !cleaned[cleaned.length - 1].parts[0].text.endsWith(trimmedUser)
+  ) {
+    if (cleaned.length > 0 && cleaned[cleaned.length - 1].role === 'user') {
+      cleaned[cleaned.length - 1].parts[0].text += '\n' + trimmedUser;
+    } else {
+      cleaned.push({ role: 'user', parts: [{ text: trimmedUser }] });
+    }
+  }
 
   const response = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: buildSystemPrompt(clinic) }] },
-      contents,
+      contents: cleaned,
       generationConfig: {
         temperature: 0.4,
         responseMimeType: 'application/json'
@@ -98,8 +119,8 @@ async function askGemini(apiKey, history, userMessage, clinic) {
 
   const data = await response.json();
   const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-  const cleaned = raw.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
-  return JSON.parse(cleaned);
+  const cleanedJson = raw.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+  return JSON.parse(cleanedJson);
 }
 
 // Built-in Smart Receptionist so you can test full calls + bookings with zero API keys

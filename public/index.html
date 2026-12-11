@@ -213,14 +213,18 @@
         </section>
 
         <section class="card">
-          <h3>Upgrade to Live Google Gemini AI (Optional)</h3>
+          <h3>Google Gemini AI Brain Status</h3>
+          <div id="geminiStatusBox" class="booking-banner hidden" style="margin-bottom: 14px;">
+            <div class="booking-banner-title">Gemini AI Key Loaded Automatically</div>
+            <div class="booking-details">Your Gemini API key is already saved securely on the server (.env / Vercel). You do NOT need to type it again!</div>
+          </div>
           <p class="subtitle" style="margin-bottom: 14px;">
-            Without a key, Grace runs in fast Built-in Smart Mode. Paste a free Google Gemini API key below to unlock full natural English, Swahili, and Sheng conversation!
+            Without a server key, Grace runs in Built-in Smart Mode. You only need the box below if you want to temporarily override the key during testing.
           </p>
           <form id="geminiForm" class="settings-form">
             <label class="field">
-              <span>Google Gemini API Key (kept in memory only, never saved to Git)</span>
-              <input type="password" id="geminiKeyInput" placeholder="AIza..." autocomplete="off" />
+              <span>Optional: Temporarily Override Gemini API Key</span>
+              <input type="password" id="geminiKeyInput" placeholder="Leave blank if already active above..." autocomplete="off" />
             </label>
             <div class="form-actions">
               <button type="submit" class="btn btn-primary">Activate Gemini AI</button>
