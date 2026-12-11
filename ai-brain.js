@@ -67,7 +67,7 @@ OR when confirming a completed booking:
 }
 
 async function askGemini(apiKey, history, userMessage, clinic) {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`;
 
   const contents = [];
   for (const item of history.slice(-12)) {
