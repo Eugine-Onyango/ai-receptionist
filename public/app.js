@@ -28,6 +28,8 @@ const bookingBannerEl = document.getElementById('bookingBanner');
 const bookingBannerTitleEl = document.getElementById('bookingBannerTitle');
 const bookingDetailsEl = document.getElementById('bookingDetails');
 const smsTextEl = document.getElementById('smsText');
+const bannerWhatsappBtn = document.getElementById('bannerWhatsappBtn');
+const bannerCalendarBtn = document.getElementById('bannerCalendarBtn');
 const textForm = document.getElementById('textForm');
 const textInput = document.getElementById('textInput');
 const clearBtn = document.getElementById('clearBtn');
@@ -58,6 +60,13 @@ const geminiKeyInputEl = document.getElementById('geminiKeyInput');
 const clearGeminiBtn = document.getElementById('clearGeminiBtn');
 const geminiSaveMsgEl = document.getElementById('geminiSaveMsg');
 const servicesPreviewListEl = document.getElementById('servicesPreviewList');
+const addServiceForm = document.getElementById('addServiceForm');
+const newServiceNameEl = document.getElementById('newServiceName');
+const newServicePriceEl = document.getElementById('newServicePrice');
+const newServiceDurationEl = document.getElementById('newServiceDuration');
+const presetSaveMsgEl = document.getElementById('presetSaveMsg');
+
+let latestAppointments = [];
 
 let clinic = null;
 let sessionId = `call-${Date.now()}`;
@@ -129,6 +138,7 @@ async function loadState() {
 
 function renderDashboard(state) {
   const apts = state.appointments || [];
+  latestAppointments = apts;
   const logs = state.callLogs || [];
   const alerts = state.urgentAlerts || [];
   const openAlerts = alerts.filter((a) => a.status === 'Open');
@@ -192,6 +202,8 @@ function renderDashboard(state) {
           <div class="action-row">
             ${apt.status !== 'Completed' ? `<button class="btn btn-secondary btn-xs" data-act="Completed" data-id="${escapeHtml(apt.id)}">Done</button>` : ''}
             ${apt.status !== 'Cancelled' ? `<button class="btn btn-ghost btn-xs" data-act="Cancelled" data-id="${escapeHtml(apt.id)}">Cancel</button>` : ''}
+            <a class="btn btn-whatsapp btn-xs" href="${escapeHtml(buildWhatsAppLink(apt.phone, buildConfirmMsg(apt)))}" target="_blank" rel="noopener">WA</a>
+            <button class="btn btn-secondary btn-xs" data-act="Calendar" data-id="${escapeHtml(apt.id)}">.ics</button>
             <button class="btn btn-danger btn-xs" data-act="Delete" data-id="${escapeHtml(apt.id)}">Del</button>
           </div>
         </td>
@@ -240,12 +252,151 @@ function populateSettings(c) {
   setInsuranceEl.value = c.insurance || '';
 
   servicesPreviewListEl.innerHTML = '';
-  (c.services || []).forEach((s) => {
+  (c.services || []).forEach((s, idx) => {
     const li = document.createElement('li');
-    li.innerHTML = `<span>${escapeHtml(s.name)} (${escapeHtml(s.duration)})</span><strong>${escapeHtml(s.price)}</strong>`;
+    li.innerHTML = `
+      <span>${escapeHtml(s.name)} (${escapeHtml(s.duration)})</span>
+      <span style="display:flex;align-items:center;gap:8px;">
+        <strong>${escapeHtml(s.price)}</strong>
+        <button type="button" class="btn btn-danger btn-xs" data-remove-service="${idx}">Remove</button>
+      </span>
+    `;
     servicesPreviewListEl.appendChild(li);
   });
 }
+
+// --- Sprint 7B: WhatsApp & Calendar (.ics) Helpers ---
+function formatKenyanPhoneForWa(phone) {
+  let digits = String(phone || '').replace(/\D/g, '');
+  if (digits.startsWith('0') && digits.length === 10) {
+    digits = '254' + digits.slice(1);
+  }
+  return digits;
+}
+
+function buildConfirmMsg(apt) {
+  const cName = clinic?.name || 'Amani Dental Care';
+  const cLoc = clinic?.location || '';
+  const cPhone = clinic?.phone || '';
+  return `Hi ${apt.patientName}, your appointment at ${cName} for ${apt.service} is ${apt.status.toUpperCase()} for ${apt.date} at ${apt.time}. Location: ${cLoc}. Need changes? Call ${cPhone}.`;
+}
+
+function buildWhatsAppLink(phone, message) {
+  const waNum = formatKenyanPhoneForWa(phone);
+  const encoded = encodeURIComponent(message || '');
+  return waNum ? `https://wa.me/${waNum}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
+}
+
+function downloadIcsInvite(apt) {
+  if (!apt) return;
+  const datePart = String(apt.date || '').replace(/-/g, '') || '20261212';
+  const match = String(apt.time || '10:00 AM').match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
+  let hour = match ? parseInt(match[1], 10) : 10;
+  const mins = match ? match[2] : '00';
+  const period = match && match[3] ? match[3].toUpperCase() : 'AM';
+  if (period === 'PM' && hour < 12) hour += 12;
+  if (period === 'AM' && hour === 12) hour = 0;
+
+  const pad = (n) => String(n).padStart(2, '0');
+  const dtStart = `${datePart}T${pad(hour)}${mins}00`;
+  const dtEnd = `${datePart}T${pad(Math.min(hour + 1, 23))}${mins}00`;
+  const cName = clinic?.name || 'Amani Dental Care';
+  const cLoc = clinic?.location || 'Nairobi';
+
+  const ics = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//AI Receptionist//Booking//EN',
+    'BEGIN:VEVENT',
+    `UID:${apt.id}@ai-receptionist.local`,
+    `DTSTART:${dtStart}`,
+    `DTEND:${dtEnd}`,
+    `SUMMARY:${apt.service} — ${cName}`,
+    `DESCRIPTION:Patient: ${apt.patientName} (${apt.phone})\\nNotes: ${apt.notes || ''}`,
+    `LOCATION:${cLoc}`,
+    'END:VEVENT',
+    'END:VCALENDAR'
+  ].join('\r\n');
+
+  const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${apt.id || 'appointment'}.ics`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+// --- Sprint 7B: 1-Click Kenyan Industry Presets ---
+const INDUSTRY_PRESETS = {
+  dental: {
+    name: 'Amani Dental Care',
+    receptionistName: 'Grace',
+    location: '3rd Floor, Westgate Plaza, Westlands, Nairobi',
+    phone: '+254 712 345 678',
+    hours: 'Mon-Fri: 8:00 AM - 6:00 PM | Sat: 9:00 AM - 4:00 PM | Sun: Closed',
+    insurance: 'SHA, Jubilee, AAR, Britam, CIC, Madison, and APA Insurance',
+    doctors: ['Dr. Wanjiku Kamau (Lead Dentist)', 'Dr. Brian Ochieng (Orthodontist)'],
+    services: [
+      { name: 'Dental Checkup & Consultation', price: 'KES 1,500', duration: '30 mins' },
+      { name: 'Teeth Cleaning & Polishing', price: 'KES 3,500', duration: '45 mins' },
+      { name: 'Tooth Extraction', price: 'KES 3,000', duration: '30 mins' },
+      { name: 'Tooth Filling', price: 'KES 4,500', duration: '45 mins' },
+      { name: 'Teeth Whitening', price: 'KES 15,000', duration: '60 mins' },
+      { name: 'Braces Consultation', price: 'KES 2,000', duration: '30 mins' },
+      { name: 'Emergency Toothache Relief', price: 'KES 2,500', duration: '30 mins' }
+    ]
+  },
+  salon: {
+    name: 'Zuri Glow Salon & Barbershop',
+    receptionistName: 'Faith',
+    location: 'Yaya Centre, Ground Floor, Kilimani, Nairobi',
+    phone: '+254 720 555 890',
+    hours: 'Tue-Sun: 8:30 AM - 8:00 PM | Mon: Closed',
+    insurance: 'M-Pesa Till 542190, Cash, and Visa/Mastercard accepted',
+    doctors: ['Faith (Senior Stylist)', 'Kevin (Master Barber)'],
+    services: [
+      { name: 'Executive Haircut & Beard Trim', price: 'KES 1,000', duration: '45 mins' },
+      { name: 'Knotless Braids (Medium)', price: 'KES 3,500', duration: '180 mins' },
+      { name: 'Gel Manicure & Pedicure', price: 'KES 2,500', duration: '60 mins' },
+      { name: 'Silk Press & Deep Conditioning', price: 'KES 3,000', duration: '90 mins' },
+      { name: 'Facial Glow Treatment', price: 'KES 4,000', duration: '60 mins' }
+    ]
+  },
+  garage: {
+    name: 'Apex Auto Garage & Diagnostics',
+    receptionistName: 'Sam',
+    location: 'Enterprise Road, Industrial Area, Nairobi',
+    phone: '+254 715 888 234',
+    hours: 'Mon-Sat: 7:30 AM - 6:00 PM | Sun: Emergency Breakdown Only',
+    insurance: 'Jubilee, Britam, APA, and Directline Motor Insurance approved',
+    doctors: ['Eng. Peter Njoroge (Chief Mechanic)', 'Collins Otieno (Auto Electrician)'],
+    services: [
+      { name: 'Full Vehicle Computer Diagnostics', price: 'KES 2,500', duration: '45 mins' },
+      { name: 'Minor Service (Oil & Filters)', price: 'KES 6,500', duration: '60 mins' },
+      { name: 'Brake Pad Replacement & Check', price: 'KES 4,500', duration: '60 mins' },
+      { name: 'Wheel Alignment & Balancing', price: 'KES 3,000', duration: '45 mins' },
+      { name: 'AC Gas Refill & Cooling Service', price: 'KES 5,000', duration: '60 mins' }
+    ]
+  },
+  airbnb: {
+    name: 'Lavington Luxury Stays (Airbnb)',
+    receptionistName: 'Maya',
+    location: 'James Gichuru Road, Lavington, Nairobi',
+    phone: '+254 790 222 411',
+    hours: '24/7 Self Check-in | Reception Support 7:00 AM - 10:00 PM',
+    insurance: 'M-Pesa, Card, and Airbnb/Booking.com Verified Stays',
+    doctors: ['Maya (Host Concierge)', 'John (On-site Caretaker)'],
+    services: [
+      { name: '1-Bedroom Executive Suite (Per Night)', price: 'KES 7,500', duration: '24 hrs' },
+      { name: '2-Bedroom Penthouse Suite (Per Night)', price: 'KES 12,000', duration: '24 hrs' },
+      { name: 'JKIA Airport Pickup Transfer', price: 'KES 3,500', duration: '45 mins' },
+      { name: 'Late Check-out Extension', price: 'KES 2,000', duration: '4 hrs' }
+    ]
+  }
+};
 
 function escapeHtml(str) {
   return String(str || '')
@@ -262,6 +413,11 @@ appointmentsTableBodyEl.addEventListener('click', async (e) => {
   const id = btn.getAttribute('data-id');
   const act = btn.getAttribute('data-act');
 
+  if (act === 'Calendar') {
+    const apt = latestAppointments.find((a) => a.id === id);
+    if (apt) downloadIcsInvite(apt);
+    return;
+  }
   if (act === 'Delete') {
     await fetch(`/api/appointments/${encodeURIComponent(id)}`, { method: 'DELETE' });
   } else {
@@ -335,6 +491,66 @@ clearGeminiBtn.addEventListener('click', async () => {
   });
   geminiSaveMsgEl.textContent = 'Switched back to Built-in Smart Mode.';
   await loadState();
+});
+
+// Add a new service to clinic profile
+addServiceForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!clinic) return;
+  const updatedServices = [
+    ...(clinic.services || []),
+    {
+      name: newServiceNameEl.value.trim(),
+      price: newServicePriceEl.value.trim(),
+      duration: newServiceDurationEl.value.trim() || '30 mins'
+    }
+  ];
+  await fetch('/api/clinic', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ services: updatedServices })
+  });
+  newServiceNameEl.value = '';
+  newServicePriceEl.value = '';
+  clinicSaveMsgEl.textContent = 'Service added! Grace knows the new price now.';
+  await loadState();
+});
+
+// Remove a service from clinic profile
+servicesPreviewListEl.addEventListener('click', async (e) => {
+  const btn = e.target.closest('button[data-remove-service]');
+  if (!btn || !clinic) return;
+  const idx = parseInt(btn.getAttribute('data-remove-service'), 10);
+  const updatedServices = (clinic.services || []).filter((_, i) => i !== idx);
+  await fetch('/api/clinic', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ services: updatedServices })
+  });
+  await loadState();
+});
+
+// Apply 1-click Industry Pitch Preset
+document.querySelectorAll('button[data-preset]').forEach((btn) => {
+  btn.addEventListener('click', async () => {
+    const key = btn.getAttribute('data-preset');
+    const preset = INDUSTRY_PRESETS[key];
+    if (!preset) return;
+    presetSaveMsgEl.textContent = `Switching to ${preset.name}...`;
+    const res = await fetch('/api/clinic', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(preset)
+    });
+    if (res.ok) {
+      presetSaveMsgEl.textContent = `Active Preset: ${preset.name} (${preset.receptionistName} is ready to take calls!)`;
+      await loadState();
+    }
+  });
+});
+
+bannerCalendarBtn.addEventListener('click', () => {
+  if (bookedAppointment) downloadIcsInvite(bookedAppointment);
 });
 
 // --- Voice Call Logic (Sprint 4) ---
@@ -573,7 +789,11 @@ async function sendCallerMessage(message) {
       }
       bookingDetailsEl.textContent =
         `${data.appointment.id} — ${data.appointment.patientName} | ${data.appointment.service} on ${data.appointment.date} at ${data.appointment.time}`;
-      smsTextEl.textContent = data.smsPreview || '';
+      const smsMsg = data.smsPreview || buildConfirmMsg(data.appointment);
+      smsTextEl.textContent = smsMsg;
+      if (bannerWhatsappBtn) {
+        bannerWhatsappBtn.href = buildWhatsAppLink(data.appointment.phone, smsMsg);
+      }
       bookingBannerEl.classList.remove('hidden');
       loadState(); // Immediately refresh Clinic Dashboard counts & table!
     }

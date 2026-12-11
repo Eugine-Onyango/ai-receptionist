@@ -667,4 +667,45 @@ body {
   padding: 12px 14px;
 }
 
+/* Sprint 7B: WhatsApp Button & Service Editor */
+.btn-whatsapp {
+  background: #25d366;
+  color: #052e16;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-whatsapp:hover {
+  background: #1ebe5d;
+}
+
+.service-add-row {
+  display: grid;
+  grid-template-columns: 1.5fr 0.9fr 0.7fr auto;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.service-add-row input {
+  background: #0d1526;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  color: var(--text);
+  font-size: 0.84rem;
+}
+
+@media (max-width: 680px) {
+  .service-add-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.services-list li {
+  align-items: center;
+  gap: 10px;
+}
+
 .hidden { display: none !important; }

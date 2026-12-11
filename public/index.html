@@ -18,7 +18,7 @@
       </div>
       <div class="status-group">
         <span id="aiModeBadge" class="pill pill-neutral">Checking AI...</span>
-        <span class="pill pill-sprint">Sprint 7A: Medical-Grade AI</span>
+        <span class="pill pill-sprint">Sprint 7B: Pitch-Ready Pro</span>
       </div>
     </header>
 
@@ -102,8 +102,12 @@
             <div id="bookingBannerTitle" class="booking-banner-title">Appointment Saved to Clinic Diary</div>
             <div id="bookingDetails" class="booking-details"></div>
             <div class="sms-box">
-              <div class="sms-label">Instant SMS Confirmation Preview</div>
+              <div class="sms-label">Instant SMS / WhatsApp Confirmation Preview</div>
               <p id="smsText"></p>
+              <div class="action-row" style="margin-top: 10px;">
+                <a id="bannerWhatsappBtn" href="#" target="_blank" rel="noopener" class="btn btn-whatsapp btn-sm">Send on WhatsApp</a>
+                <button type="button" id="bannerCalendarBtn" class="btn btn-secondary btn-sm">Download Calendar (.ics)</button>
+              </div>
             </div>
           </div>
 
@@ -190,6 +194,20 @@
 
     <!-- TAB 3: CLINIC SETTINGS & AI BRAIN -->
     <section id="tab-settings" class="tab-panel hidden">
+      <div class="card" style="margin-bottom: 18px;">
+        <h3 style="margin-bottom: 6px;">1-Click Industry Pitch Presets (Switch Business Type Instantly)</h3>
+        <p class="subtitle" style="margin-bottom: 12px;">
+          Click any preset to instantly rebrand Grace, the services, and KES prices before walking into a client pitch.
+        </p>
+        <div class="chip-row">
+          <button type="button" class="btn btn-secondary btn-sm" data-preset="dental">Dental Clinic (Amani Dental)</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-preset="salon">Salon &amp; Barbershop (Zuri Glow)</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-preset="garage">Car Garage (Apex Auto)</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-preset="airbnb">Airbnb Suites (Lavington Stays)</button>
+        </div>
+        <span id="presetSaveMsg" class="save-msg" style="display: inline-block; margin-top: 8px;"></span>
+      </div>
+
       <div class="settings-grid">
         <section class="card">
           <h3>Clinic Profile (Customize for Any Client Pitch)</h3>
@@ -250,7 +268,14 @@
           </form>
 
           <div class="roadmap-box">
-            <h4>Services Currently Loaded</h4>
+            <h4>Editable Services &amp; KES Prices</h4>
+            <p class="subtitle" style="margin-bottom: 10px;">Add or remove services — Grace immediately quotes your live list.</p>
+            <form id="addServiceForm" class="service-add-row">
+              <input type="text" id="newServiceName" placeholder="Service name (e.g. Root Canal)" required />
+              <input type="text" id="newServicePrice" placeholder="KES 8,000" required />
+              <input type="text" id="newServiceDuration" placeholder="45 mins" value="30 mins" required />
+              <button type="submit" class="btn btn-primary btn-sm">Add</button>
+            </form>
             <ul id="servicesPreviewList" class="services-list"></ul>
           </div>
         </section>
