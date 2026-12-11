@@ -9,16 +9,105 @@ const DB_PATH = path.join(DATA_DIR, 'clinic-db.json');
 
 const ALL_SLOTS = ['09:00 AM', '10:00 AM', '11:00 AM', '02:00 PM', '03:00 PM', '04:00 PM'];
 
+function getSupabaseConfig() {
+  const url = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+  const key = (process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY || '').trim();
+  return url && key ? { url, key } : null;
+}
+
+function getStorageMode() {
+  return getSupabaseConfig() ? 'supabase' : 'local-json';
+}
+
 function getDateOffset(offsetDays = 0) {
   const d = new Date();
   d.setDate(d.getDate() + offsetDays);
   return d.toISOString().split('T')[0];
 }
 
+// --- Supabase REST Helper (uses Node native fetch, zero extra packages) ---
+async function sbFetch(tablePath, { method = 'GET', body, prefer } = {}) {
+  const cfg = getSupabaseConfig();
+  if (!cfg) throw new Error('Supabase not configured');
+
+  const headers = {
+    apikey: cfg.key,
+    Authorization: `Bearer ${cfg.key}`,
+    'Content-Type': 'application/json'
+  };
+  if (prefer) headers.Prefer = prefer;
+
+  const res = await fetch(`${cfg.url}/rest/v1/${tablePath}`, {
+    method,
+    headers,
+    body: body !== undefined ? JSON.stringify(body) : undefined
+  });
+
+  const text = await res.text();
+  let json = null;
+  if (text) {
+    try { json = JSON.parse(text); } catch { json = text; }
+  }
+
+  if (!res.ok) {
+    const err = new Error(json?.message || `Supabase error (${res.status})`);
+    err.status = res.status;
+    err.code = json?.code;
+    throw err;
+  }
+  return json;
+}
+
+// Map DB snake_case rows <-> App camelCase objects
+const mapClinicFromRow = (r) => ({
+  name: r.name,
+  receptionistName: r.receptionist_name,
+  location: r.location,
+  phone: r.phone,
+  hours: r.hours,
+  insurance: r.insurance,
+  doctors: Array.isArray(r.doctors) ? r.doctors : [],
+  services: Array.isArray(r.services) ? r.services : []
+});
+
+const mapAptFromRow = (r) => ({
+  id: r.id,
+  patientName: r.patient_name,
+  phone: r.phone,
+  service: r.service,
+  date: r.date,
+  time: r.time,
+  status: r.status,
+  source: r.source,
+  notes: r.notes,
+  createdAt: r.created_at
+});
+
+const mapCallFromRow = (r) => ({
+  id: r.id,
+  callerName: r.caller_name,
+  callerPhone: r.caller_phone,
+  outcome: r.outcome,
+  durationSeconds: r.duration_seconds,
+  summary: r.summary,
+  transcript: Array.isArray(r.transcript) ? r.transcript : [],
+  timestamp: r.created_at
+});
+
+const mapAlertFromRow = (r) => ({
+  id: r.id,
+  callerName: r.caller_name,
+  phone: r.phone,
+  symptom: r.symptom,
+  severity: r.severity,
+  status: r.status,
+  createdAt: r.created_at
+});
+
+// --- Local JSON Fallback Helpers ---
 function getDefaultData() {
   const today = getDateOffset(0);
   const tomorrow = getDateOffset(1);
-
   return {
     clinic: defaultClinicProfile,
     appointments: [
@@ -52,17 +141,11 @@ function getDefaultData() {
   };
 }
 
-function ensureDb() {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
+function readLocalDb() {
+  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
   if (!fs.existsSync(DB_PATH)) {
     fs.writeFileSync(DB_PATH, JSON.stringify(getDefaultData(), null, 2), 'utf8');
   }
-}
-
-function getDb() {
-  ensureDb();
   try {
     const parsed = JSON.parse(fs.readFileSync(DB_PATH, 'utf8'));
     if (!Array.isArray(parsed.urgentAlerts)) parsed.urgentAlerts = [];
@@ -71,38 +154,80 @@ function getDb() {
     return parsed;
   } catch {
     const fresh = getDefaultData();
-    saveDb(fresh);
+    writeLocalDb(fresh);
     return fresh;
   }
 }
 
-function saveDb(data) {
-  ensureDb();
+function writeLocalDb(data) {
+  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
   fs.writeFileSync(DB_PATH, JSON.stringify(data, null, 2), 'utf8');
 }
 
-function getAvailableSlots(dateStr) {
-  const db = getDb();
+// --- Public Async Data API ---
+async function getDb() {
+  if (getSupabaseConfig()) {
+    const [clinics, apts, calls, alerts] = await Promise.all([
+      sbFetch('clinic_profiles?id=eq.default&select=*'),
+      sbFetch('appointments?select=*&order=created_at.desc'),
+      sbFetch('call_logs?select=*&order=created_at.desc&limit=50'),
+      sbFetch('urgent_alerts?select=*&order=created_at.desc&limit=50')
+    ]);
+    return {
+      clinic: clinics && clinics[0] ? mapClinicFromRow(clinics[0]) : defaultClinicProfile,
+      appointments: (apts || []).map(mapAptFromRow),
+      callLogs: (calls || []).map(mapCallFromRow),
+      urgentAlerts: (alerts || []).map(mapAlertFromRow)
+    };
+  }
+  return readLocalDb();
+}
+
+async function getAvailableSlots(dateStr) {
+  const db = await getDb();
   const booked = db.appointments
     .filter((a) => a.date === dateStr && a.status !== 'Cancelled')
     .map((a) => a.time.toUpperCase());
   return ALL_SLOTS.filter((slot) => !booked.includes(slot.toUpperCase()));
 }
 
-function createAppointment(input) {
-  const db = getDb();
+async function createAppointment(input) {
   const date = input.date || getDateOffset(1);
   const time = (input.time || '10:00 AM').trim();
+  const id = `APT-${1010 + Math.floor(Math.random() * 8900)}`;
 
-  // Prevent double-booking the exact same date & time
+  if (getSupabaseConfig()) {
+    try {
+      const rows = await sbFetch('appointments', {
+        method: 'POST',
+        prefer: 'return=representation',
+        body: {
+          id,
+          patient_name: (input.patientName || '').trim() || 'Walk-in Caller',
+          phone: (input.phone || '').trim() || 'Not provided',
+          service: (input.service || '').trim() || 'Dental Checkup & Consultation',
+          date,
+          time,
+          status: 'Confirmed',
+          source: input.source || 'AI Receptionist',
+          notes: (input.notes || '').trim() || 'Booked via AI Receptionist'
+        }
+      });
+      return { appointment: mapAptFromRow(rows[0]) };
+    } catch (err) {
+      if (err.code === '23505' || err.status === 409) {
+        return { error: `Sorry, ${date} at ${time} is already booked.` };
+      }
+      throw err;
+    }
+  }
+
+  const db = readLocalDb();
   const conflict = db.appointments.find(
     (a) => a.date === date && a.time.toUpperCase() === time.toUpperCase() && a.status !== 'Cancelled'
   );
-  if (conflict) {
-    return { error: `Sorry, ${date} at ${time} is already booked.` };
-  }
+  if (conflict) return { error: `Sorry, ${date} at ${time} is already booked.` };
 
-  const id = `APT-${1001 + db.appointments.length + Math.floor(Math.random() * 90)}`;
   const appointment = {
     id,
     patientName: (input.patientName || '').trim() || 'Walk-in Caller',
@@ -115,49 +240,48 @@ function createAppointment(input) {
     notes: (input.notes || '').trim() || 'Booked via AI Receptionist',
     createdAt: new Date().toISOString()
   };
-
   db.appointments.unshift(appointment);
-  saveDb(db);
+  writeLocalDb(db);
   return { appointment };
 }
 
-function updateAppointmentStatus(id, status) {
-  const db = getDb();
+async function updateAppointmentStatus(id, status) {
+  if (getSupabaseConfig()) {
+    const rows = await sbFetch(`appointments?id=eq.${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      prefer: 'return=representation',
+      body: { status }
+    });
+    return rows && rows[0] ? mapAptFromRow(rows[0]) : null;
+  }
+
+  const db = readLocalDb();
   const apt = db.appointments.find((a) => a.id === id);
   if (!apt) return null;
   apt.status = status;
-  saveDb(db);
+  writeLocalDb(db);
   return apt;
 }
 
-function deleteAppointment(id) {
-  const db = getDb();
+async function deleteAppointment(id) {
+  if (getSupabaseConfig()) {
+    const rows = await sbFetch(`appointments?id=eq.${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      prefer: 'return=representation'
+    });
+    return Array.isArray(rows) && rows.length > 0;
+  }
+
+  const db = readLocalDb();
   const before = db.appointments.length;
   db.appointments = db.appointments.filter((a) => a.id !== id);
   if (db.appointments.length === before) return false;
-  saveDb(db);
+  writeLocalDb(db);
   return true;
 }
 
-function saveCallLog(log) {
-  const db = getDb();
-  const entry = {
-    id: `CALL-${501 + db.callLogs.length + Math.floor(Math.random() * 90)}`,
-    callerName: log.callerName || 'Unknown Caller',
-    callerPhone: log.callerPhone || 'Browser Call',
-    outcome: log.outcome || 'General Inquiry',
-    durationSeconds: log.durationSeconds || 0,
-    summary: log.summary || 'Caller spoke with AI Receptionist.',
-    timestamp: new Date().toISOString(),
-    transcript: Array.isArray(log.transcript) ? log.transcript : []
-  };
-  db.callLogs.unshift(entry);
-  saveDb(db);
-  return entry;
-}
-
-function findAppointmentByCaller(query) {
-  const db = getDb();
+async function findAppointmentByCaller(query) {
+  const db = await getDb();
   const q = String(query || '').trim().toLowerCase();
   if (!q) return null;
   const digits = q.replace(/\D/g, '');
@@ -176,11 +300,11 @@ function findAppointmentByCaller(query) {
   );
 }
 
-function rescheduleAppointment(idOrQuery, newDate, newTime) {
-  const db = getDb();
+async function rescheduleAppointment(idOrQuery, newDate, newTime) {
+  const db = await getDb();
   const target =
     db.appointments.find((a) => a.id === idOrQuery) ||
-    findAppointmentByCaller(idOrQuery);
+    (await findAppointmentByCaller(idOrQuery));
 
   if (!target) {
     return { error: 'I could not find an active appointment under that name or ID.' };
@@ -188,6 +312,24 @@ function rescheduleAppointment(idOrQuery, newDate, newTime) {
 
   const finalDate = newDate || target.date;
   const finalTime = (newTime || target.time).trim();
+  const oldSlot = `${target.date} at ${target.time}`;
+  const notes = `Rescheduled from ${oldSlot} via AI Voice Call`;
+
+  if (getSupabaseConfig()) {
+    try {
+      const rows = await sbFetch(`appointments?id=eq.${encodeURIComponent(target.id)}`, {
+        method: 'PATCH',
+        prefer: 'return=representation',
+        body: { date: finalDate, time: finalTime, notes }
+      });
+      return { appointment: mapAptFromRow(rows[0]) };
+    } catch (err) {
+      if (err.code === '23505' || err.status === 409) {
+        return { error: `Sorry, ${finalDate} at ${finalTime} is already taken.` };
+      }
+      throw err;
+    }
+  }
 
   const conflict = db.appointments.find(
     (a) =>
@@ -196,79 +338,175 @@ function rescheduleAppointment(idOrQuery, newDate, newTime) {
       a.time.toUpperCase() === finalTime.toUpperCase() &&
       a.status !== 'Cancelled'
   );
-  if (conflict) {
-    return { error: `Sorry, ${finalDate} at ${finalTime} is already taken.` };
-  }
+  if (conflict) return { error: `Sorry, ${finalDate} at ${finalTime} is already taken.` };
 
   const realTarget = db.appointments.find((a) => a.id === target.id);
-  const oldSlot = `${realTarget.date} at ${realTarget.time}`;
   realTarget.date = finalDate;
   realTarget.time = finalTime;
-  realTarget.notes = `Rescheduled from ${oldSlot} via AI Voice Call`;
-  saveDb(db);
+  realTarget.notes = notes;
+  writeLocalDb(db);
   return { appointment: realTarget };
 }
 
-function cancelAppointmentByCaller(idOrQuery, reason = '') {
-  const db = getDb();
+async function cancelAppointmentByCaller(idOrQuery, reason = '') {
+  const db = await getDb();
   const target =
     db.appointments.find((a) => a.id === idOrQuery) ||
-    findAppointmentByCaller(idOrQuery);
+    (await findAppointmentByCaller(idOrQuery));
 
   if (!target) {
     return { error: 'I could not find an active appointment to cancel under that name or ID.' };
   }
 
+  const notes = reason ? `Cancelled via AI Voice Call: ${reason}` : target.notes;
+
+  if (getSupabaseConfig()) {
+    const rows = await sbFetch(`appointments?id=eq.${encodeURIComponent(target.id)}`, {
+      method: 'PATCH',
+      prefer: 'return=representation',
+      body: { status: 'Cancelled', notes }
+    });
+    return { appointment: mapAptFromRow(rows[0]) };
+  }
+
   const realTarget = db.appointments.find((a) => a.id === target.id);
   realTarget.status = 'Cancelled';
-  if (reason) realTarget.notes = `Cancelled via AI Voice Call: ${reason}`;
-  saveDb(db);
+  realTarget.notes = notes;
+  writeLocalDb(db);
   return { appointment: realTarget };
 }
 
-function createUrgentAlert(input) {
-  const db = getDb();
-  const alert = {
-    id: `URG-${101 + db.urgentAlerts.length + Math.floor(Math.random() * 80)}`,
-    callerName: (input.callerName || '').trim() || 'Emergency Caller',
-    phone: (input.phone || '').trim() || 'Not provided yet',
-    symptom: (input.symptom || '').trim() || 'Dental emergency reported on call',
-    severity: 'HIGH',
-    status: 'Open',
-    createdAt: new Date().toISOString()
-  };
+async function createUrgentAlert(input) {
+  const id = `URG-${101 + Math.floor(Math.random() * 890)}`;
+  const callerName = (input.callerName || '').trim() || 'Emergency Caller';
+  const phone = (input.phone || '').trim() || 'Not provided yet';
+  const symptom = (input.symptom || '').trim() || 'Dental emergency reported on call';
+
+  if (getSupabaseConfig()) {
+    const rows = await sbFetch('urgent_alerts', {
+      method: 'POST',
+      prefer: 'return=representation',
+      body: { id, caller_name: callerName, phone, symptom, severity: 'HIGH', status: 'Open' }
+    });
+    return mapAlertFromRow(rows[0]);
+  }
+
+  const db = readLocalDb();
+  const alert = { id, callerName, phone, symptom, severity: 'HIGH', status: 'Open', createdAt: new Date().toISOString() };
   db.urgentAlerts.unshift(alert);
-  saveDb(db);
+  writeLocalDb(db);
   return alert;
 }
 
-function resolveUrgentAlert(id) {
-  const db = getDb();
+async function resolveUrgentAlert(id) {
+  if (getSupabaseConfig()) {
+    const rows = await sbFetch(`urgent_alerts?id=eq.${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      prefer: 'return=representation',
+      body: { status: 'Resolved' }
+    });
+    return rows && rows[0] ? mapAlertFromRow(rows[0]) : null;
+  }
+
+  const db = readLocalDb();
   const alert = db.urgentAlerts.find((a) => a.id === id);
   if (!alert) return null;
   alert.status = 'Resolved';
-  saveDb(db);
+  writeLocalDb(db);
   return alert;
 }
 
-function deleteUrgentAlert(id) {
-  const db = getDb();
+async function deleteUrgentAlert(id) {
+  if (getSupabaseConfig()) {
+    const rows = await sbFetch(`urgent_alerts?id=eq.${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      prefer: 'return=representation'
+    });
+    return Array.isArray(rows) && rows.length > 0;
+  }
+
+  const db = readLocalDb();
   const before = db.urgentAlerts.length;
   db.urgentAlerts = db.urgentAlerts.filter((a) => a.id !== id);
   if (db.urgentAlerts.length === before) return false;
-  saveDb(db);
+  writeLocalDb(db);
   return true;
 }
 
-function updateClinicProfile(updates) {
-  const db = getDb();
-  db.clinic = { ...db.clinic, ...updates };
-  saveDb(db);
+async function saveCallLog(log) {
+  const id = `CALL-${501 + Math.floor(Math.random() * 4900)}`;
+  const callerName = log.callerName || 'Unknown Caller';
+  const callerPhone = log.callerPhone || 'Browser Call';
+  const outcome = log.outcome || 'General Inquiry';
+  const durationSeconds = Number(log.durationSeconds) || 0;
+  const summary = log.summary || 'Caller spoke with AI Receptionist.';
+  const transcript = Array.isArray(log.transcript) ? log.transcript : [];
+
+  if (getSupabaseConfig()) {
+    const rows = await sbFetch('call_logs', {
+      method: 'POST',
+      prefer: 'return=representation',
+      body: {
+        id,
+        caller_name: callerName,
+        caller_phone: callerPhone,
+        outcome,
+        duration_seconds: durationSeconds,
+        summary,
+        transcript
+      }
+    });
+    return mapCallFromRow(rows[0]);
+  }
+
+  const db = readLocalDb();
+  const entry = {
+    id,
+    callerName,
+    callerPhone,
+    outcome,
+    durationSeconds,
+    summary,
+    timestamp: new Date().toISOString(),
+    transcript
+  };
+  db.callLogs.unshift(entry);
+  writeLocalDb(db);
+  return entry;
+}
+
+async function updateClinicProfile(updates) {
+  const current = (await getDb()).clinic;
+  const merged = { ...current, ...updates };
+
+  if (getSupabaseConfig()) {
+    const rows = await sbFetch('clinic_profiles?id=eq.default', {
+      method: 'PATCH',
+      prefer: 'return=representation',
+      body: {
+        name: merged.name,
+        receptionist_name: merged.receptionistName,
+        location: merged.location,
+        phone: merged.phone,
+        hours: merged.hours,
+        insurance: merged.insurance,
+        doctors: merged.doctors,
+        services: merged.services,
+        updated_at: new Date().toISOString()
+      }
+    });
+    return rows && rows[0] ? mapClinicFromRow(rows[0]) : merged;
+  }
+
+  const db = readLocalDb();
+  db.clinic = merged;
+  writeLocalDb(db);
   return db.clinic;
 }
 
 module.exports = {
   getDb,
+  getStorageMode,
   getDateOffset,
   getAvailableSlots,
   createAppointment,

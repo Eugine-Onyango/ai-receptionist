@@ -33,11 +33,15 @@ function buildSmsPreview(clinic, appointment, kind = 'confirmed') {
   );
 }
 
-function buildSystemPrompt(clinic, appointments) {
+async function buildSystemPrompt(clinic, appointments) {
   const today = getDateOffset(0);
   const tomorrow = getDateOffset(1);
-  const todaySlots = getAvailableSlots(today).join(', ') || 'Fully booked';
-  const tomorrowSlots = getAvailableSlots(tomorrow).join(', ') || 'Fully booked';
+  const [todayArr, tomorrowArr] = await Promise.all([
+    getAvailableSlots(today),
+    getAvailableSlots(tomorrow)
+  ]);
+  const todaySlots = todayArr.join(', ') || 'Fully booked';
+  const tomorrowSlots = tomorrowArr.join(', ') || 'Fully booked';
   const serviceList = clinic.services
     .map((s) => `- ${s.name}: ${s.price} (${s.duration})`)
     .join('\n');
@@ -124,11 +128,13 @@ async function askGemini(apiKey, history, userMessage, clinic, appointments) {
     }
   }
 
+  const systemPrompt = await buildSystemPrompt(clinic, appointments);
+
   const response = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      systemInstruction: { parts: [{ text: buildSystemPrompt(clinic, appointments) }] },
+      systemInstruction: { parts: [{ text: systemPrompt }] },
       contents: cleaned,
       generationConfig: {
         temperature: 0.4,
@@ -149,7 +155,7 @@ async function askGemini(apiKey, history, userMessage, clinic, appointments) {
 }
 
 // Built-in Smart Receptionist fallback (supports FAQs, Booking, Reschedule, Cancel, and Emergency Triage)
-function runBuiltInReceptionist(sessionId, userMessage, clinic) {
+async function runBuiltInReceptionist(sessionId, userMessage, clinic) {
   const msg = (userMessage || '').trim();
   const lower = msg.toLowerCase();
 
@@ -186,10 +192,11 @@ function runBuiltInReceptionist(sessionId, userMessage, clinic) {
 
   // 2. Reschedule Existing Appointment
   if (/\b(reschedule|move my|change my|postpone|shift my)\b/i.test(lower)) {
-    const existing = findAppointmentByCaller(msg);
+    const existing = await findAppointmentByCaller(msg);
     if (existing) {
       const newDate = /\b(tomorrow|kesho)\b/i.test(lower) ? getDateOffset(1) : existing.date;
-      const newTime = parseTime() || getAvailableSlots(newDate)[0] || '03:00 PM';
+      const openSlots = await getAvailableSlots(newDate);
+      const newTime = parseTime() || openSlots[0] || '03:00 PM';
       return {
         reply: `Done, ${existing.patientName}! I have moved your ${existing.service} to ${newDate} at ${newTime} and prepared an updated SMS confirmation.`,
         booking: null,
@@ -214,7 +221,7 @@ function runBuiltInReceptionist(sessionId, userMessage, clinic) {
 
   // 3. Cancel Existing Appointment
   if (/\b(cancel my|cancel appointment|won't make it|cannot make it)\b/i.test(lower)) {
-    const existing = findAppointmentByCaller(msg);
+    const existing = await findAppointmentByCaller(msg);
     if (existing) {
       return {
         reply: `No problem, ${existing.patientName}. I have cancelled your ${existing.service} on ${existing.date} at ${existing.time}. Feel free to call us anytime to rebook.`,
@@ -267,7 +274,7 @@ function runBuiltInReceptionist(sessionId, userMessage, clinic) {
       state.draft.service = found ? found.name : msg;
       state.step = 'datetime';
       const tomorrow = getDateOffset(1);
-      const slots = getAvailableSlots(tomorrow).slice(0, 3).join(', ');
+      const slots = (await getAvailableSlots(tomorrow)).slice(0, 3).join(', ');
       return {
         reply: `Great! For ${state.draft.service}, we have open slots tomorrow at ${slots}. What day and time works best for you?`,
         booking: null
@@ -277,7 +284,7 @@ function runBuiltInReceptionist(sessionId, userMessage, clinic) {
     if (state.step === 'datetime') {
       const isToday = /\b(today|leo)\b/i.test(lower);
       const chosenDate = isToday ? getDateOffset(0) : getDateOffset(1);
-      const openSlots = getAvailableSlots(chosenDate);
+      const openSlots = await getAvailableSlots(chosenDate);
       const chosenTime = parseTime() || openSlots[0] || '02:00 PM';
 
       if (!openSlots.map((s) => s.toUpperCase()).includes(chosenTime.toUpperCase())) {
@@ -333,7 +340,7 @@ function runBuiltInReceptionist(sessionId, userMessage, clinic) {
       state.draft.service = foundService.name;
       state.step = 'datetime';
       const tomorrow = getDateOffset(1);
-      const slots = getAvailableSlots(tomorrow).slice(0, 3).join(', ');
+      const slots = (await getAvailableSlots(tomorrow)).slice(0, 3).join(', ');
       return {
         reply: `I'd love to book your ${foundService.name} (${foundService.price}). We have open slots tomorrow at ${slots}. What day and time works best for you?`,
         booking: null
@@ -392,7 +399,7 @@ function runBuiltInReceptionist(sessionId, userMessage, clinic) {
 }
 
 async function handleCallerMessage({ sessionId, message, history = [], apiKey }) {
-  const { clinic, appointments } = getDb();
+  const { clinic, appointments } = await getDb();
   let result;
   let mode = 'built-in';
   let warning = null;
@@ -403,11 +410,11 @@ async function handleCallerMessage({ sessionId, message, history = [], apiKey })
       mode = 'gemini';
     } catch (err) {
       warning = `Gemini fallback used: ${err.message}`;
-      result = runBuiltInReceptionist(sessionId, message, clinic);
+      result = await runBuiltInReceptionist(sessionId, message, clinic);
       mode = 'built-in';
     }
   } else {
-    result = runBuiltInReceptionist(sessionId, message, clinic);
+    result = await runBuiltInReceptionist(sessionId, message, clinic);
   }
 
   let appointment = null;
@@ -417,7 +424,7 @@ async function handleCallerMessage({ sessionId, message, history = [], apiKey })
 
   // Handle New Booking
   if (result.booking && result.booking.patientName) {
-    const saved = createAppointment(result.booking);
+    const saved = await createAppointment(result.booking);
     if (saved.appointment) {
       appointment = saved.appointment;
       actionType = 'booked';
@@ -430,7 +437,7 @@ async function handleCallerMessage({ sessionId, message, history = [], apiKey })
   // Handle Voice Reschedule
   if (result.reschedule && (result.reschedule.appointmentId || result.reschedule.patientName)) {
     const key = result.reschedule.appointmentId || result.reschedule.patientName;
-    const moved = rescheduleAppointment(key, result.reschedule.newDate, result.reschedule.newTime);
+    const moved = await rescheduleAppointment(key, result.reschedule.newDate, result.reschedule.newTime);
     if (moved.appointment) {
       appointment = moved.appointment;
       actionType = 'rescheduled';
@@ -443,7 +450,7 @@ async function handleCallerMessage({ sessionId, message, history = [], apiKey })
   // Handle Voice Cancel
   if (result.cancel && (result.cancel.appointmentId || result.cancel.patientName)) {
     const key = result.cancel.appointmentId || result.cancel.patientName;
-    const cancelled = cancelAppointmentByCaller(key, result.cancel.reason || '');
+    const cancelled = await cancelAppointmentByCaller(key, result.cancel.reason || '');
     if (cancelled.appointment) {
       appointment = cancelled.appointment;
       actionType = 'cancelled';
@@ -455,7 +462,7 @@ async function handleCallerMessage({ sessionId, message, history = [], apiKey })
 
   // Handle Emergency Triage Red Alert
   if (result.urgentAlert && result.urgentAlert.symptom) {
-    urgentAlert = createUrgentAlert(result.urgentAlert);
+    urgentAlert = await createUrgentAlert(result.urgentAlert);
   }
 
   return {
