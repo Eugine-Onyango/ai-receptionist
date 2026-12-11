@@ -1,9 +1,31 @@
-const { getDb, getDateOffset, getAvailableSlots, createAppointment } = require('./db');
+const {
+  getDb,
+  getDateOffset,
+  getAvailableSlots,
+  createAppointment,
+  findAppointmentByCaller,
+  rescheduleAppointment,
+  cancelAppointmentByCaller,
+  createUrgentAlert
+} = require('./db');
 
 // In-memory state per call session for the Built-in Smart Receptionist mode
 const builtInSessions = new Map();
 
-function buildSmsPreview(clinic, appointment) {
+function buildSmsPreview(clinic, appointment, kind = 'confirmed') {
+  if (kind === 'rescheduled') {
+    return (
+      `Hi ${appointment.patientName}, your ${appointment.service} at ${clinic.name} ` +
+      `has been RESCHEDULED to ${appointment.date} at ${appointment.time}. ` +
+      `Location: ${clinic.location}. Call ${clinic.phone} if you need changes.`
+    );
+  }
+  if (kind === 'cancelled') {
+    return (
+      `Hi ${appointment.patientName}, your ${appointment.service} appointment (${appointment.date} at ${appointment.time}) ` +
+      `at ${clinic.name} has been CANCELLED as requested. Call ${clinic.phone} anytime to rebook.`
+    );
+  }
   return (
     `Hi ${appointment.patientName}, your appointment at ${clinic.name} for ` +
     `${appointment.service} is CONFIRMED for ${appointment.date} at ${appointment.time}. ` +
@@ -11,7 +33,7 @@ function buildSmsPreview(clinic, appointment) {
   );
 }
 
-function buildSystemPrompt(clinic) {
+function buildSystemPrompt(clinic, appointments) {
   const today = getDateOffset(0);
   const tomorrow = getDateOffset(1);
   const todaySlots = getAvailableSlots(today).join(', ') || 'Fully booked';
@@ -19,6 +41,12 @@ function buildSystemPrompt(clinic) {
   const serviceList = clinic.services
     .map((s) => `- ${s.name}: ${s.price} (${s.duration})`)
     .join('\n');
+
+  const activeBookings = (appointments || [])
+    .filter((a) => a.status === 'Confirmed')
+    .slice(0, 15)
+    .map((a) => `- ${a.id} | ${a.patientName} | ${a.phone} | ${a.service} | ${a.date} at ${a.time}`)
+    .join('\n') || 'None';
 
   return `You are ${clinic.receptionistName}, the warm, polite, and efficient AI voice receptionist for ${clinic.name}.
 Keep replies short (1-3 sentences) so they sound natural when spoken aloud on a phone call. You understand English, Swahili, and Kenyan Sheng smoothly.
@@ -37,36 +65,35 @@ LIVE OPEN SLOTS:
 - Today (${today}): ${todaySlots}
 - Tomorrow (${tomorrow}): ${tomorrowSlots}
 
-BOOKING RULES:
-1. Answer any clinic question accurately from the facts above.
-2. If the caller wants to book an appointment, collect:
-   - Service needed
-   - Preferred date (today ${today} or tomorrow ${tomorrow}) and an open time slot
-   - Caller's full name
-   - Caller's phone number (for SMS confirmation)
-3. Ask for only 1 or 2 details at a time.
-4. Once all 5 details are collected, confirm warmly and include the "booking" object in your JSON output.
+ACTIVE BOOKED APPOINTMENTS (Use these to recognize returning callers who want to reschedule or cancel):
+${activeBookings}
+
+YOUR CAPABILITIES & RULES:
+1. CLINIC FAQs: Answer questions accurately from the facts above.
+2. NEW BOOKING: Collect service, date (${today} or ${tomorrow}), open time slot, patient full name, and phone number (1-2 questions at a time). Once all 5 are ready, return "booking".
+3. RESCHEDULE BY VOICE: If an existing patient asks to move/reschedule their appointment, match them against ACTIVE BOOKED APPOINTMENTS by name, phone, or ID. Check that their requested new date/time is in LIVE OPEN SLOTS. Once confirmed, return "reschedule".
+4. CANCEL BY VOICE: If an existing patient asks to cancel their appointment, match them against ACTIVE BOOKED APPOINTMENTS and return "cancel".
+5. EMERGENCY TRIAGE (CRITICAL): If a caller reports bleeding, a broken or knocked-out tooth, facial swelling, trauma, or unbearable/severe pain:
+   - Stay calm, show warm empathy, and reassure them that you are alerting the dentist on duty immediately for an urgent callback/walk-in.
+   - Immediately include "urgentAlert" in your JSON output (even if you don't have their phone yet — ask for their name and phone number so the doctor can call back right away).
 
 OUTPUT FORMAT (Respond ONLY with valid JSON, no markdown fences):
 {
   "reply": "Your short spoken reply",
-  "booking": null
-}
-OR when confirming a completed booking:
-{
-  "reply": "Warm confirmation mentioning name, service, date, and time",
-  "booking": {
-    "patientName": "Full Name",
-    "phone": "Phone Number",
-    "service": "Service Name",
-    "date": "YYYY-MM-DD",
-    "time": "10:00 AM",
-    "notes": "Short note"
-  }
-}`;
+  "booking": null,
+  "reschedule": null,
+  "cancel": null,
+  "urgentAlert": null
 }
 
-async function askGemini(apiKey, history, userMessage, clinic) {
+Field shapes when non-null:
+- "booking": { "patientName": "Full Name", "phone": "Phone", "service": "Service Name", "date": "YYYY-MM-DD", "time": "10:00 AM", "notes": "Short note" }
+- "reschedule": { "appointmentId": "APT-1001", "patientName": "Full Name", "newDate": "YYYY-MM-DD", "newTime": "03:00 PM" }
+- "cancel": { "appointmentId": "APT-1001", "patientName": "Full Name", "reason": "Short reason" }
+- "urgentAlert": { "callerName": "Name or Emergency Caller", "phone": "Phone or Not provided yet", "symptom": "Short clinical summary of emergency" }`;
+}
+
+async function askGemini(apiKey, history, userMessage, clinic, appointments) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`;
 
   // Build clean alternating user/model turns (Gemini requires starting with 'user' and no duplicate trailing user turn)
@@ -76,9 +103,7 @@ async function askGemini(apiKey, history, userMessage, clinic) {
     const role = item.role === 'assistant' ? 'model' : 'user';
     const text = String(item.text || '').trim();
     if (!text) continue;
-    // Skip any leading model greeting before the first user turn
     if (cleaned.length === 0 && role === 'model') continue;
-    // Merge consecutive same-role messages so roles strictly alternate
     if (cleaned.length > 0 && cleaned[cleaned.length - 1].role === role) {
       cleaned[cleaned.length - 1].parts[0].text += '\n' + text;
     } else {
@@ -103,7 +128,7 @@ async function askGemini(apiKey, history, userMessage, clinic) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      systemInstruction: { parts: [{ text: buildSystemPrompt(clinic) }] },
+      systemInstruction: { parts: [{ text: buildSystemPrompt(clinic, appointments) }] },
       contents: cleaned,
       generationConfig: {
         temperature: 0.4,
@@ -123,7 +148,7 @@ async function askGemini(apiKey, history, userMessage, clinic) {
   return JSON.parse(cleanedJson);
 }
 
-// Built-in Smart Receptionist so you can test full calls + bookings with zero API keys
+// Built-in Smart Receptionist fallback (supports FAQs, Booking, Reschedule, Cancel, and Emergency Triage)
 function runBuiltInReceptionist(sessionId, userMessage, clinic) {
   const msg = (userMessage || '').trim();
   const lower = msg.toLowerCase();
@@ -133,12 +158,91 @@ function runBuiltInReceptionist(sessionId, userMessage, clinic) {
   }
   const state = builtInSessions.get(sessionId);
 
+  const phoneMatch = msg.match(/(?:\+?254|0)\s*[17]\d{2}[\s-]?\d{3}[\s-]?\d{3}|\b\d{9,12}\b/);
+  const timeMatch = msg.match(/\b(9|10|11|12|1|2|3|4|5)(?::(\d{2}))?\s*(am|pm)?\b/i);
+
+  const parseTime = () => {
+    if (!timeMatch) return null;
+    const hour = parseInt(timeMatch[1], 10);
+    const mins = timeMatch[2] || '00';
+    const period = timeMatch[3] ? timeMatch[3].toUpperCase() : hour >= 8 && hour <= 11 ? 'AM' : 'PM';
+    return `${hour.toString().padStart(2, '0')}:${mins} ${period}`;
+  };
+
+  // 1. Emergency Triage Detection (highest priority)
+  if (/\b(bleed|bleeding|broke|broken|knocked out|swollen|swelling|severe pain|unbearable|accident|trauma|damu|vunjika)\b/i.test(lower)) {
+    return {
+      reply: `I am so sorry you're going through that! I have flagged an URGENT alert for our dentist on duty right now. Please tell me your name and phone number so the doctor can call you back immediately, or head straight to ${clinic.location}.`,
+      booking: null,
+      reschedule: null,
+      cancel: null,
+      urgentAlert: {
+        callerName: 'Emergency Caller',
+        phone: phoneMatch ? phoneMatch[0] : 'Not provided yet',
+        symptom: msg
+      }
+    };
+  }
+
+  // 2. Reschedule Existing Appointment
+  if (/\b(reschedule|move my|change my|postpone|shift my)\b/i.test(lower)) {
+    const existing = findAppointmentByCaller(msg);
+    if (existing) {
+      const newDate = /\b(tomorrow|kesho)\b/i.test(lower) ? getDateOffset(1) : existing.date;
+      const newTime = parseTime() || getAvailableSlots(newDate)[0] || '03:00 PM';
+      return {
+        reply: `Done, ${existing.patientName}! I have moved your ${existing.service} to ${newDate} at ${newTime} and prepared an updated SMS confirmation.`,
+        booking: null,
+        reschedule: {
+          appointmentId: existing.id,
+          patientName: existing.patientName,
+          newDate,
+          newTime
+        },
+        cancel: null,
+        urgentAlert: null
+      };
+    }
+    return {
+      reply: 'I would be happy to reschedule your appointment! Please tell me your full name (or appointment ID) and the new time you prefer.',
+      booking: null,
+      reschedule: null,
+      cancel: null,
+      urgentAlert: null
+    };
+  }
+
+  // 3. Cancel Existing Appointment
+  if (/\b(cancel my|cancel appointment|won't make it|cannot make it)\b/i.test(lower)) {
+    const existing = findAppointmentByCaller(msg);
+    if (existing) {
+      return {
+        reply: `No problem, ${existing.patientName}. I have cancelled your ${existing.service} on ${existing.date} at ${existing.time}. Feel free to call us anytime to rebook.`,
+        booking: null,
+        reschedule: null,
+        cancel: {
+          appointmentId: existing.id,
+          patientName: existing.patientName,
+          reason: 'Caller requested cancellation'
+        },
+        urgentAlert: null
+      };
+    }
+    return {
+      reply: 'I can help cancel your appointment. Could you share the name or phone number used for the booking?',
+      booking: null,
+      reschedule: null,
+      cancel: null,
+      urgentAlert: null
+    };
+  }
+
   const matchService = () => {
     for (const s of clinic.services) {
       const keywords = s.name.toLowerCase().split(/\s+/).filter((w) => w.length > 3);
       if (keywords.some((w) => lower.includes(w))) return s;
     }
-    if (/\b(pain|ache|meno|emergency|swollen)\b/i.test(lower)) {
+    if (/\b(pain|ache|meno|emergency)\b/i.test(lower)) {
       return clinic.services.find((s) => s.name.toLowerCase().includes('emergency')) || clinic.services[0];
     }
     if (/\b(clean|wash|polish)\b/i.test(lower)) {
@@ -149,9 +253,6 @@ function runBuiltInReceptionist(sessionId, userMessage, clinic) {
     }
     return null;
   };
-
-  const phoneMatch = msg.match(/(?:\+?254|0)\s*[17]\d{2}[\s-]?\d{3}[\s-]?\d{3}|\b\d{9,12}\b/);
-  const timeMatch = msg.match(/\b(9|10|11|12|1|2|3|4|5)(?::(\d{2}))?\s*(am|pm)?\b/i);
 
   if (state.bookingActive) {
     if (/\b(cancel|never mind|stop)\b/i.test(lower)) {
@@ -177,16 +278,7 @@ function runBuiltInReceptionist(sessionId, userMessage, clinic) {
       const isToday = /\b(today|leo)\b/i.test(lower);
       const chosenDate = isToday ? getDateOffset(0) : getDateOffset(1);
       const openSlots = getAvailableSlots(chosenDate);
-
-      let chosenTime;
-      if (timeMatch) {
-        const hour = parseInt(timeMatch[1], 10);
-        const mins = timeMatch[2] || '00';
-        const period = timeMatch[3] ? timeMatch[3].toUpperCase() : hour >= 8 && hour <= 11 ? 'AM' : 'PM';
-        chosenTime = `${hour.toString().padStart(2, '0')}:${mins} ${period}`;
-      } else {
-        chosenTime = openSlots[0] || '02:00 PM';
-      }
+      const chosenTime = parseTime() || openSlots[0] || '02:00 PM';
 
       if (!openSlots.map((s) => s.toUpperCase()).includes(chosenTime.toUpperCase())) {
         return {
@@ -234,7 +326,6 @@ function runBuiltInReceptionist(sessionId, userMessage, clinic) {
     }
   }
 
-  // Booking intent
   if (/\b(book|appointment|schedule|visit|slot|reserve|come in|see a doctor|see the dentist|nataka kuja)\b/i.test(lower)) {
     state.bookingActive = true;
     const foundService = matchService();
@@ -255,7 +346,6 @@ function runBuiltInReceptionist(sessionId, userMessage, clinic) {
     };
   }
 
-  // FAQs
   if (/\b(price|cost|how much|fee|bei|service|charge|charges)\b/i.test(lower)) {
     const found = matchService();
     if (found) {
@@ -265,10 +355,7 @@ function runBuiltInReceptionist(sessionId, userMessage, clinic) {
       };
     }
     const topThree = clinic.services.slice(0, 3).map((s) => `${s.name} is ${s.price}`).join(', ');
-    return {
-      reply: `Our popular services are: ${topThree}. Would you like to book a visit?`,
-      booking: null
-    };
+    return { reply: `Our popular services are: ${topThree}. Would you like to book a visit?`, booking: null };
   }
 
   if (/\b(where|location|located|address|direction|wapi|find you)\b/i.test(lower)) {
@@ -289,7 +376,7 @@ function runBuiltInReceptionist(sessionId, userMessage, clinic) {
 
   if (/\b(hello|hi|hey|mambo|habari|niaje|sasa|good morning|good afternoon)\b/i.test(lower)) {
     return {
-      reply: `Habari! Welcome to ${clinic.name}. I can help with prices, hours, insurance, or booking an appointment right now. How can I help?`,
+      reply: `Habari! Welcome to ${clinic.name}. I can help with prices, hours, insurance, booking, or rescheduling an appointment. How can I help?`,
       booking: null
     };
   }
@@ -299,20 +386,20 @@ function runBuiltInReceptionist(sessionId, userMessage, clinic) {
   }
 
   return {
-    reply: `I can help with prices, location, insurance, opening hours, or booking an appointment at ${clinic.name}. Would you like to book a visit?`,
+    reply: `I can help with prices, location, insurance, booking, rescheduling, or urgent dental care at ${clinic.name}. How can I assist you?`,
     booking: null
   };
 }
 
 async function handleCallerMessage({ sessionId, message, history = [], apiKey }) {
-  const { clinic } = getDb();
+  const { clinic, appointments } = getDb();
   let result;
   let mode = 'built-in';
   let warning = null;
 
   if (apiKey && apiKey.trim()) {
     try {
-      result = await askGemini(apiKey.trim(), history, message, clinic);
+      result = await askGemini(apiKey.trim(), history, message, clinic, appointments);
       mode = 'gemini';
     } catch (err) {
       warning = `Gemini fallback used: ${err.message}`;
@@ -325,21 +412,58 @@ async function handleCallerMessage({ sessionId, message, history = [], apiKey })
 
   let appointment = null;
   let smsPreview = null;
+  let actionType = null;
+  let urgentAlert = null;
 
+  // Handle New Booking
   if (result.booking && result.booking.patientName) {
     const saved = createAppointment(result.booking);
     if (saved.appointment) {
       appointment = saved.appointment;
-      smsPreview = buildSmsPreview(clinic, appointment);
+      actionType = 'booked';
+      smsPreview = buildSmsPreview(clinic, appointment, 'confirmed');
     } else if (saved.error) {
       result.reply = `${saved.error} Please pick another open time slot.`;
     }
   }
 
+  // Handle Voice Reschedule
+  if (result.reschedule && (result.reschedule.appointmentId || result.reschedule.patientName)) {
+    const key = result.reschedule.appointmentId || result.reschedule.patientName;
+    const moved = rescheduleAppointment(key, result.reschedule.newDate, result.reschedule.newTime);
+    if (moved.appointment) {
+      appointment = moved.appointment;
+      actionType = 'rescheduled';
+      smsPreview = buildSmsPreview(clinic, appointment, 'rescheduled');
+    } else if (moved.error) {
+      result.reply = `${moved.error} Please tell me another open time.`;
+    }
+  }
+
+  // Handle Voice Cancel
+  if (result.cancel && (result.cancel.appointmentId || result.cancel.patientName)) {
+    const key = result.cancel.appointmentId || result.cancel.patientName;
+    const cancelled = cancelAppointmentByCaller(key, result.cancel.reason || '');
+    if (cancelled.appointment) {
+      appointment = cancelled.appointment;
+      actionType = 'cancelled';
+      smsPreview = buildSmsPreview(clinic, appointment, 'cancelled');
+    } else if (cancelled.error) {
+      result.reply = cancelled.error;
+    }
+  }
+
+  // Handle Emergency Triage Red Alert
+  if (result.urgentAlert && result.urgentAlert.symptom) {
+    urgentAlert = createUrgentAlert(result.urgentAlert);
+  }
+
   return {
     reply: result.reply,
     appointment,
+    actionType,
     smsPreview,
+    urgentAlert,
     mode,
     warning
   };

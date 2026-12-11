@@ -18,7 +18,7 @@
       </div>
       <div class="status-group">
         <span id="aiModeBadge" class="pill pill-neutral">Checking AI...</span>
-        <span class="pill pill-sprint">Sprint 5: Full MVP</span>
+        <span class="pill pill-sprint">Sprint 7A: Medical-Grade AI</span>
       </div>
     </header>
 
@@ -27,6 +27,7 @@
       <button class="tab-btn active" data-tab="call">Live Voice Call</button>
       <button class="tab-btn" data-tab="dashboard">
         Clinic Dashboard <span id="bookingCountBadge" class="tab-badge">0</span>
+        <span id="urgentCountBadge" class="tab-badge tab-badge-danger hidden">0 URGENT</span>
       </button>
       <button class="tab-btn" data-tab="settings">Clinic Settings &amp; AI Brain</button>
     </nav>
@@ -72,9 +73,9 @@
             <p class="section-label">Quick test phrases (click to try)</p>
             <div class="chip-row">
               <button class="chip" data-text="How much is teeth cleaning?">Teeth cleaning price?</button>
-              <button class="chip" data-text="Do you accept Jubilee insurance?">Jubilee insurance?</button>
-              <button class="chip" data-text="Where are you located?">Clinic location?</button>
               <button class="chip" data-text="I want to book an appointment">Book appointment</button>
+              <button class="chip" data-text="Hi, I am Mercy Wambui, can I move my appointment to 3pm?">Reschedule (Mercy)</button>
+              <button class="chip chip-danger" data-text="My tooth broke and I am bleeding badly">Emergency triage!</button>
             </div>
           </div>
         </section>
@@ -92,8 +93,13 @@
             </div>
           </div>
 
+          <div id="urgentCallBanner" class="urgent-banner hidden">
+            <div class="urgent-banner-title">URGENT DENTAL TRIAGE ALERT SENT TO DOCTOR</div>
+            <div id="urgentCallDetails" class="booking-details"></div>
+          </div>
+
           <div id="bookingBanner" class="booking-banner hidden">
-            <div class="booking-banner-title">Appointment Saved to Clinic Diary</div>
+            <div id="bookingBannerTitle" class="booking-banner-title">Appointment Saved to Clinic Diary</div>
             <div id="bookingDetails" class="booking-details"></div>
             <div class="sms-box">
               <div class="sms-label">Instant SMS Confirmation Preview</div>
@@ -116,6 +122,16 @@
 
     <!-- TAB 2: CLINIC DASHBOARD -->
     <section id="tab-dashboard" class="tab-panel hidden">
+      <div id="urgentAlertsSection" class="card urgent-panel hidden" style="margin-bottom: 18px;">
+        <div class="panel-header" style="margin-bottom: 10px;">
+          <div>
+            <h3 style="color: #fca5a5;">Urgent Emergency Triage Alerts</h3>
+            <p class="subtitle">Flagged by Grace for immediate dentist callback</p>
+          </div>
+        </div>
+        <div id="urgentAlertsList" class="urgent-list"></div>
+      </div>
+
       <div class="stats-grid">
         <div class="card stat-card">
           <div class="stat-label">Total Appointments</div>

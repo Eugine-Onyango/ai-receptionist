@@ -47,7 +47,8 @@ function getDefaultData() {
         createdAt: new Date(Date.now() - 3600 * 1000).toISOString()
       }
     ],
-    callLogs: []
+    callLogs: [],
+    urgentAlerts: []
   };
 }
 
@@ -63,7 +64,11 @@ function ensureDb() {
 function getDb() {
   ensureDb();
   try {
-    return JSON.parse(fs.readFileSync(DB_PATH, 'utf8'));
+    const parsed = JSON.parse(fs.readFileSync(DB_PATH, 'utf8'));
+    if (!Array.isArray(parsed.urgentAlerts)) parsed.urgentAlerts = [];
+    if (!Array.isArray(parsed.callLogs)) parsed.callLogs = [];
+    if (!Array.isArray(parsed.appointments)) parsed.appointments = [];
+    return parsed;
   } catch {
     const fresh = getDefaultData();
     saveDb(fresh);
@@ -151,6 +156,110 @@ function saveCallLog(log) {
   return entry;
 }
 
+function findAppointmentByCaller(query) {
+  const db = getDb();
+  const q = String(query || '').trim().toLowerCase();
+  if (!q) return null;
+  const digits = q.replace(/\D/g, '');
+  return (
+    db.appointments.find((a) => {
+      if (a.status === 'Cancelled' || a.status === 'Completed') return false;
+      if (a.id.toLowerCase() === q) return true;
+      if (a.patientName.toLowerCase().includes(q) || q.includes(a.patientName.toLowerCase().split(' ')[0])) {
+        return true;
+      }
+      if (digits.length >= 6 && a.phone.replace(/\D/g, '').includes(digits.slice(-6))) {
+        return true;
+      }
+      return false;
+    }) || null
+  );
+}
+
+function rescheduleAppointment(idOrQuery, newDate, newTime) {
+  const db = getDb();
+  const target =
+    db.appointments.find((a) => a.id === idOrQuery) ||
+    findAppointmentByCaller(idOrQuery);
+
+  if (!target) {
+    return { error: 'I could not find an active appointment under that name or ID.' };
+  }
+
+  const finalDate = newDate || target.date;
+  const finalTime = (newTime || target.time).trim();
+
+  const conflict = db.appointments.find(
+    (a) =>
+      a.id !== target.id &&
+      a.date === finalDate &&
+      a.time.toUpperCase() === finalTime.toUpperCase() &&
+      a.status !== 'Cancelled'
+  );
+  if (conflict) {
+    return { error: `Sorry, ${finalDate} at ${finalTime} is already taken.` };
+  }
+
+  const realTarget = db.appointments.find((a) => a.id === target.id);
+  const oldSlot = `${realTarget.date} at ${realTarget.time}`;
+  realTarget.date = finalDate;
+  realTarget.time = finalTime;
+  realTarget.notes = `Rescheduled from ${oldSlot} via AI Voice Call`;
+  saveDb(db);
+  return { appointment: realTarget };
+}
+
+function cancelAppointmentByCaller(idOrQuery, reason = '') {
+  const db = getDb();
+  const target =
+    db.appointments.find((a) => a.id === idOrQuery) ||
+    findAppointmentByCaller(idOrQuery);
+
+  if (!target) {
+    return { error: 'I could not find an active appointment to cancel under that name or ID.' };
+  }
+
+  const realTarget = db.appointments.find((a) => a.id === target.id);
+  realTarget.status = 'Cancelled';
+  if (reason) realTarget.notes = `Cancelled via AI Voice Call: ${reason}`;
+  saveDb(db);
+  return { appointment: realTarget };
+}
+
+function createUrgentAlert(input) {
+  const db = getDb();
+  const alert = {
+    id: `URG-${101 + db.urgentAlerts.length + Math.floor(Math.random() * 80)}`,
+    callerName: (input.callerName || '').trim() || 'Emergency Caller',
+    phone: (input.phone || '').trim() || 'Not provided yet',
+    symptom: (input.symptom || '').trim() || 'Dental emergency reported on call',
+    severity: 'HIGH',
+    status: 'Open',
+    createdAt: new Date().toISOString()
+  };
+  db.urgentAlerts.unshift(alert);
+  saveDb(db);
+  return alert;
+}
+
+function resolveUrgentAlert(id) {
+  const db = getDb();
+  const alert = db.urgentAlerts.find((a) => a.id === id);
+  if (!alert) return null;
+  alert.status = 'Resolved';
+  saveDb(db);
+  return alert;
+}
+
+function deleteUrgentAlert(id) {
+  const db = getDb();
+  const before = db.urgentAlerts.length;
+  db.urgentAlerts = db.urgentAlerts.filter((a) => a.id !== id);
+  if (db.urgentAlerts.length === before) return false;
+  saveDb(db);
+  return true;
+}
+
 function updateClinicProfile(updates) {
   const db = getDb();
   db.clinic = { ...db.clinic, ...updates };
@@ -165,6 +274,12 @@ module.exports = {
   createAppointment,
   updateAppointmentStatus,
   deleteAppointment,
+  findAppointmentByCaller,
+  rescheduleAppointment,
+  cancelAppointmentByCaller,
+  createUrgentAlert,
+  resolveUrgentAlert,
+  deleteUrgentAlert,
   saveCallLog,
   updateClinicProfile
 };

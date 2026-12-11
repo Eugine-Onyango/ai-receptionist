@@ -4,6 +4,7 @@ const clinicNameEl = document.getElementById('clinicName');
 const clinicMetaEl = document.getElementById('clinicMeta');
 const aiModeBadgeEl = document.getElementById('aiModeBadge');
 const bookingCountBadgeEl = document.getElementById('bookingCountBadge');
+const urgentCountBadgeEl = document.getElementById('urgentCountBadge');
 const tabButtons = document.querySelectorAll('.tab-btn');
 const tabPanels = document.querySelectorAll('.tab-panel');
 
@@ -21,7 +22,10 @@ const autoListenToggle = document.getElementById('autoListenToggle');
 const speakToggle = document.getElementById('speakToggle');
 const micWarningEl = document.getElementById('micWarning');
 const transcriptListEl = document.getElementById('transcriptList');
+const urgentCallBannerEl = document.getElementById('urgentCallBanner');
+const urgentCallDetailsEl = document.getElementById('urgentCallDetails');
 const bookingBannerEl = document.getElementById('bookingBanner');
+const bookingBannerTitleEl = document.getElementById('bookingBannerTitle');
 const bookingDetailsEl = document.getElementById('bookingDetails');
 const smsTextEl = document.getElementById('smsText');
 const textForm = document.getElementById('textForm');
@@ -33,6 +37,8 @@ const statTotalAptsEl = document.getElementById('statTotalApts');
 const statConfirmedAptsEl = document.getElementById('statConfirmedApts');
 const statTotalCallsEl = document.getElementById('statTotalCalls');
 const statOpenSlotsEl = document.getElementById('statOpenSlots');
+const urgentAlertsSectionEl = document.getElementById('urgentAlertsSection');
+const urgentAlertsListEl = document.getElementById('urgentAlertsList');
 const appointmentsTableBodyEl = document.getElementById('appointmentsTableBody');
 const callLogsListEl = document.getElementById('callLogsList');
 const refreshDashBtn = document.getElementById('refreshDashBtn');
@@ -124,9 +130,37 @@ async function loadState() {
 function renderDashboard(state) {
   const apts = state.appointments || [];
   const logs = state.callLogs || [];
+  const alerts = state.urgentAlerts || [];
+  const openAlerts = alerts.filter((a) => a.status === 'Open');
   const confirmedCount = apts.filter((a) => a.status === 'Confirmed').length;
 
   bookingCountBadgeEl.textContent = confirmedCount;
+  if (openAlerts.length > 0) {
+    urgentCountBadgeEl.textContent = `${openAlerts.length} URGENT`;
+    urgentCountBadgeEl.classList.remove('hidden');
+  } else {
+    urgentCountBadgeEl.classList.add('hidden');
+  }
+
+  if (openAlerts.length > 0) {
+    urgentAlertsSectionEl.classList.remove('hidden');
+    urgentAlertsListEl.innerHTML = '';
+    openAlerts.forEach((al) => {
+      const item = document.createElement('div');
+      item.className = 'urgent-item';
+      item.innerHTML = `
+        <div>
+          <div class="cell-main" style="color:#fca5a5;">${escapeHtml(al.id)} &mdash; ${escapeHtml(al.callerName)} (${escapeHtml(al.phone)})</div>
+          <div class="cell-sub" style="color:#e2e8f0;margin-top:4px;">${escapeHtml(al.symptom)}</div>
+          <div class="cell-sub">${escapeHtml(new Date(al.createdAt).toLocaleString())}</div>
+        </div>
+        <button class="btn btn-primary btn-sm" data-resolve-alert="${escapeHtml(al.id)}">Mark Called Back</button>
+      `;
+      urgentAlertsListEl.appendChild(item);
+    });
+  } else {
+    urgentAlertsSectionEl.classList.add('hidden');
+  }
   statTotalAptsEl.textContent = apts.length;
   statConfirmedAptsEl.textContent = confirmedCount;
   statTotalCallsEl.textContent = logs.length;
@@ -241,6 +275,14 @@ appointmentsTableBodyEl.addEventListener('click', async (e) => {
 });
 
 refreshDashBtn.addEventListener('click', loadState);
+
+urgentAlertsListEl.addEventListener('click', async (e) => {
+  const btn = e.target.closest('button[data-resolve-alert]');
+  if (!btn) return;
+  const id = btn.getAttribute('data-resolve-alert');
+  await fetch(`/api/alerts/${encodeURIComponent(id)}/resolve`, { method: 'PATCH' });
+  loadState();
+});
 
 // --- Settings Forms ---
 clinicSettingsForm.addEventListener('submit', async (e) => {
@@ -513,8 +555,22 @@ async function sendCallerMessage(message) {
     appendBubble('assistant', reply);
     history.push({ role: 'assistant', text: reply });
 
+    if (data.urgentAlert) {
+      urgentCallDetailsEl.textContent =
+        `${data.urgentAlert.id} — ${data.urgentAlert.callerName} (${data.urgentAlert.phone}): "${data.urgentAlert.symptom}"`;
+      urgentCallBannerEl.classList.remove('hidden');
+      loadState();
+    }
+
     if (data.appointment) {
       bookedAppointment = data.appointment;
+      if (data.actionType === 'rescheduled') {
+        bookingBannerTitleEl.textContent = 'Appointment Rescheduled in Clinic Diary';
+      } else if (data.actionType === 'cancelled') {
+        bookingBannerTitleEl.textContent = 'Appointment Cancelled in Clinic Diary';
+      } else {
+        bookingBannerTitleEl.textContent = 'Appointment Saved to Clinic Diary';
+      }
       bookingDetailsEl.textContent =
         `${data.appointment.id} — ${data.appointment.patientName} | ${data.appointment.service} on ${data.appointment.date} at ${data.appointment.time}`;
       smsTextEl.textContent = data.smsPreview || '';
@@ -543,6 +599,7 @@ async function startCall() {
   history = [];
   bookedAppointment = null;
   bookingBannerEl.classList.add('hidden');
+  urgentCallBannerEl.classList.add('hidden');
   transcriptListEl.innerHTML = '';
 
   callStartTime = Date.now();
@@ -633,6 +690,7 @@ clearBtn.addEventListener('click', async () => {
   history = [];
   bookedAppointment = null;
   bookingBannerEl.classList.add('hidden');
+  urgentCallBannerEl.classList.add('hidden');
   transcriptListEl.innerHTML =
     '<div class="empty-state">Start a voice call (or type below) to test Grace answering clinic questions and booking appointments.</div>';
   setCallState('idle', `Ready to call ${clinic?.receptionistName || 'Grace'}`);

@@ -8,6 +8,8 @@ const {
   createAppointment,
   updateAppointmentStatus,
   deleteAppointment,
+  resolveUrgentAlert,
+  deleteUrgentAlert,
   saveCallLog,
   updateClinicProfile
 } = require('./db');
@@ -27,13 +29,13 @@ app.get('/api/health', (req, res) => {
   res.json({
     status: 'ok',
     clinic: clinic.name,
-    sprint: '6',
+    sprint: '7A',
     aiMode: runtimeGeminiKey ? 'gemini' : 'built-in',
     timestamp: new Date().toISOString()
   });
 });
 
-// Combined dashboard state endpoint (Sprint 5)
+// Combined dashboard state endpoint
 app.get('/api/state', (req, res) => {
   const db = getDb();
   const today = getDateOffset(0);
@@ -42,12 +44,26 @@ app.get('/api/state', (req, res) => {
     clinic: db.clinic,
     appointments: db.appointments,
     callLogs: db.callLogs,
+    urgentAlerts: db.urgentAlerts || [],
     slots: {
       today: { date: today, available: getAvailableSlots(today) },
       tomorrow: { date: tomorrow, available: getAvailableSlots(tomorrow) }
     },
     aiMode: runtimeGeminiKey ? 'gemini' : 'built-in'
   });
+});
+
+// Urgent Triage Alerts (Sprint 7A)
+app.patch('/api/alerts/:id/resolve', (req, res) => {
+  const updated = resolveUrgentAlert(req.params.id);
+  if (!updated) return res.status(404).json({ error: 'Alert not found.' });
+  res.json(updated);
+});
+
+app.delete('/api/alerts/:id', (req, res) => {
+  const ok = deleteUrgentAlert(req.params.id);
+  if (!ok) return res.status(404).json({ error: 'Alert not found.' });
+  res.json({ ok: true });
 });
 
 // Clinic profile endpoints
