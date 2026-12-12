@@ -3,6 +3,12 @@ const brandBadgeEl = document.getElementById('brandBadge');
 const clinicNameEl = document.getElementById('clinicName');
 const clinicMetaEl = document.getElementById('clinicMeta');
 const aiModeBadgeEl = document.getElementById('aiModeBadge');
+const aiModeTextEl = document.getElementById('aiModeText');
+const storageBadgeTextEl = document.getElementById('storageBadgeText');
+const themeToggleBtn = document.getElementById('themeToggleBtn');
+const themeIconSun = document.getElementById('themeIconSun');
+const themeIconMoon = document.getElementById('themeIconMoon');
+const themeToggleLabel = document.getElementById('themeToggleLabel');
 const bookingCountBadgeEl = document.getElementById('bookingCountBadge');
 const urgentCountBadgeEl = document.getElementById('urgentCountBadge');
 const tabButtons = document.querySelectorAll('.tab-btn');
@@ -13,11 +19,16 @@ const callStatusDotEl = document.getElementById('callStatusDot');
 const callStatusTextEl = document.getElementById('callStatusText');
 const callTimerEl = document.getElementById('callTimer');
 const voiceRingEl = document.getElementById('voiceRing');
+const voiceEqEl = document.getElementById('voiceEq');
 const avatarLetterEl = document.getElementById('avatarLetter');
 const receptionistTitleEl = document.getElementById('receptionistTitle');
 const voiceHintEl = document.getElementById('voiceHint');
 const callToggleBtn = document.getElementById('callToggleBtn');
+const callToggleLabelEl = document.getElementById('callToggleLabel');
+const callIconStartEl = document.getElementById('callIconStart');
+const callIconEndEl = document.getElementById('callIconEnd');
 const micBtn = document.getElementById('micBtn');
+const micBtnLabelEl = document.getElementById('micBtnLabel');
 const autoListenToggle = document.getElementById('autoListenToggle');
 const speakToggle = document.getElementById('speakToggle');
 const micWarningEl = document.getElementById('micWarning');
@@ -33,6 +44,8 @@ const bannerCalendarBtn = document.getElementById('bannerCalendarBtn');
 const textForm = document.getElementById('textForm');
 const textInput = document.getElementById('textInput');
 const clearBtn = document.getElementById('clearBtn');
+const callSlotsTodayEl = document.getElementById('callSlotsToday');
+const callSlotsTomorrowEl = document.getElementById('callSlotsTomorrow');
 
 // Dashboard Elements
 const statTotalAptsEl = document.getElementById('statTotalApts');
@@ -44,6 +57,13 @@ const urgentAlertsListEl = document.getElementById('urgentAlertsList');
 const appointmentsTableBodyEl = document.getElementById('appointmentsTableBody');
 const callLogsListEl = document.getElementById('callLogsList');
 const refreshDashBtn = document.getElementById('refreshDashBtn');
+const boardTodayDateEl = document.getElementById('boardTodayDate');
+const boardTomorrowDateEl = document.getElementById('boardTomorrowDate');
+const boardTodayGridEl = document.getElementById('boardTodayGrid');
+const boardTomorrowGridEl = document.getElementById('boardTomorrowGrid');
+const aptSearchInputEl = document.getElementById('aptSearchInput');
+const aptFilterGroupEl = document.getElementById('aptFilterGroup');
+const toastContainerEl = document.getElementById('toastContainer');
 
 // Settings Elements
 const clinicSettingsForm = document.getElementById('clinicSettingsForm');
@@ -67,6 +87,46 @@ const newServiceDurationEl = document.getElementById('newServiceDuration');
 const presetSaveMsgEl = document.getElementById('presetSaveMsg');
 
 let latestAppointments = [];
+let currentStatusFilter = 'All';
+let currentSearchQuery = '';
+const STANDARD_SLOTS = ['09:00 AM', '10:00 AM', '11:00 AM', '02:00 PM', '03:00 PM', '04:00 PM'];
+
+// --- Sprint 8.3: Sleek Floating Toast Notifications ---
+function showToast(message, type = 'success') {
+  if (!toastContainerEl || !message) return;
+  const toast = document.createElement('div');
+  toast.className = `toast toast-${type}`;
+
+  let iconSvg = `
+    <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+      <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+      <polyline points="22 4 12 14.01 9 11.01"></polyline>
+    </svg>`;
+  if (type === 'danger') {
+    iconSvg = `
+      <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+        <line x1="12" y1="9" x2="12" y2="13"></line>
+        <line x1="12" y1="17" x2="12.01" y2="17"></line>
+      </svg>`;
+  } else if (type === 'info') {
+    iconSvg = `
+      <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+        <circle cx="12" cy="12" r="10"></circle>
+        <line x1="12" y1="16" x2="12" y2="12"></line>
+        <line x1="12" y1="8" x2="12.01" y2="8"></line>
+      </svg>`;
+  }
+
+  toast.innerHTML = `<span class="toast-icon">${iconSvg}</span><span>${escapeHtml(message)}</span>`;
+  const dismiss = () => {
+    toast.classList.add('toast-leave');
+    setTimeout(() => toast.remove(), 220);
+  };
+  toast.addEventListener('click', dismiss);
+  toastContainerEl.appendChild(toast);
+  setTimeout(dismiss, 3600);
+}
 
 let clinic = null;
 let sessionId = `call-${Date.now()}`;
@@ -80,6 +140,51 @@ let isListening = false;
 let activeUtterance = null; // Prevent Chrome/Edge from garbage-collecting TTS mid-speech
 
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+// --- Sprint 8.1: 1-Click Light / Dark Clinical Theme Switcher ---
+function applyTheme(theme) {
+  const clean = theme === 'light' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', clean);
+  if (clean === 'light') {
+    if (themeIconSun) themeIconSun.classList.add('hidden');
+    if (themeIconMoon) themeIconMoon.classList.remove('hidden');
+    if (themeToggleLabel) themeToggleLabel.textContent = 'Dark Mode';
+  } else {
+    if (themeIconSun) themeIconSun.classList.remove('hidden');
+    if (themeIconMoon) themeIconMoon.classList.add('hidden');
+    if (themeToggleLabel) themeToggleLabel.textContent = 'Clinical Light';
+  }
+  try {
+    localStorage.setItem('amani-theme', clean);
+  } catch { /* ignore */ }
+}
+
+if (themeToggleBtn) {
+  applyTheme(document.documentElement.getAttribute('data-theme') || 'dark');
+  themeToggleBtn.addEventListener('click', () => {
+    const current = document.documentElement.getAttribute('data-theme') || 'dark';
+    applyTheme(current === 'dark' ? 'light' : 'dark');
+  });
+}
+
+function setMicLabel(label) {
+  if (micBtnLabelEl) micBtnLabelEl.textContent = label;
+  else micBtn.textContent = label;
+}
+
+function setCallButtonMode(active) {
+  if (active) {
+    if (callToggleLabelEl) callToggleLabelEl.textContent = 'End Call';
+    if (callIconStartEl) callIconStartEl.classList.add('hidden');
+    if (callIconEndEl) callIconEndEl.classList.remove('hidden');
+    callToggleBtn.className = 'btn btn-danger btn-lg';
+  } else {
+    if (callToggleLabelEl) callToggleLabelEl.textContent = 'Start Voice Call';
+    if (callIconStartEl) callIconStartEl.classList.remove('hidden');
+    if (callIconEndEl) callIconEndEl.classList.add('hidden');
+    callToggleBtn.className = 'btn btn-primary btn-lg';
+  }
+}
 
 // --- Tab Switching ---
 tabButtons.forEach((btn) => {
@@ -120,20 +225,51 @@ async function loadState() {
     }
 
     if (state.aiMode === 'gemini') {
-      aiModeBadgeEl.textContent = 'Gemini AI Live';
+      if (aiModeTextEl) aiModeTextEl.textContent = 'Gemini AI Live';
+      else aiModeBadgeEl.textContent = 'Gemini AI Live';
       aiModeBadgeEl.className = 'pill pill-live';
       if (geminiStatusBoxEl) geminiStatusBoxEl.classList.remove('hidden');
     } else {
-      aiModeBadgeEl.textContent = 'Built-in Smart Mode';
+      if (aiModeTextEl) aiModeTextEl.textContent = 'Built-in Smart Mode';
+      else aiModeBadgeEl.textContent = 'Built-in Smart Mode';
       aiModeBadgeEl.className = 'pill pill-live';
       if (geminiStatusBoxEl) geminiStatusBoxEl.classList.add('hidden');
     }
 
+    if (storageBadgeTextEl) {
+      storageBadgeTextEl.textContent = state.storageMode === 'supabase' ? 'Supabase Live' : 'Local Diary';
+    }
+
+    renderCallSlotsStrip(state.slots);
     renderDashboard(state);
     populateSettings(clinic);
   } catch {
     clinicMetaEl.textContent = 'Could not reach server. Make sure npm start is running.';
   }
+}
+
+function renderCallSlotsStrip(slots) {
+  if (!callSlotsTodayEl || !callSlotsTomorrowEl) return;
+  const renderPills = (container, dayWord, list) => {
+    container.innerHTML = '';
+    if (!Array.isArray(list) || list.length === 0) {
+      container.innerHTML = '<span class="slot-empty-tag">Fully booked</span>';
+      return;
+    }
+    list.forEach((timeStr) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'slot-mini-pill';
+      btn.textContent = timeStr;
+      btn.title = `Ask Grace to book ${dayWord} at ${timeStr}`;
+      btn.addEventListener('click', () => {
+        sendCallerMessage(`I would like to book an appointment ${dayWord} at ${timeStr}`);
+      });
+      container.appendChild(btn);
+    });
+  };
+  renderPills(callSlotsTodayEl, 'today', slots?.today?.available || []);
+  renderPills(callSlotsTomorrowEl, 'tomorrow', slots?.tomorrow?.available || []);
 }
 
 function renderDashboard(state) {
@@ -160,8 +296,8 @@ function renderDashboard(state) {
       item.className = 'urgent-item';
       item.innerHTML = `
         <div>
-          <div class="cell-main" style="color:#fca5a5;">${escapeHtml(al.id)} &mdash; ${escapeHtml(al.callerName)} (${escapeHtml(al.phone)})</div>
-          <div class="cell-sub" style="color:#e2e8f0;margin-top:4px;">${escapeHtml(al.symptom)}</div>
+          <div class="cell-main urgent-title">${escapeHtml(al.id)} &mdash; ${escapeHtml(al.callerName)} (${escapeHtml(al.phone)})</div>
+          <div class="cell-sub urgent-symptom">${escapeHtml(al.symptom)}</div>
           <div class="cell-sub">${escapeHtml(new Date(al.createdAt).toLocaleString())}</div>
         </div>
         <button class="btn btn-primary btn-sm" data-resolve-alert="${escapeHtml(al.id)}">Mark Called Back</button>
@@ -176,41 +312,11 @@ function renderDashboard(state) {
   statTotalCallsEl.textContent = logs.length;
   statOpenSlotsEl.textContent = state.slots?.tomorrow?.available?.length ?? 0;
 
-  // Appointments table
-  appointmentsTableBodyEl.innerHTML = '';
-  if (!apts.length) {
-    appointmentsTableBodyEl.innerHTML =
-      '<tr><td colspan="5" class="empty-state">No appointments booked yet. Call Grace to create one!</td></tr>';
-  } else {
-    apts.forEach((apt) => {
-      const tr = document.createElement('tr');
-      tr.innerHTML = `
-        <td>
-          <div class="cell-main">${escapeHtml(apt.patientName)}</div>
-          <div class="cell-sub">${escapeHtml(apt.id)} &bull; ${escapeHtml(apt.phone)}</div>
-        </td>
-        <td>
-          <div class="cell-main">${escapeHtml(apt.service)}</div>
-          <div class="cell-sub">${escapeHtml(apt.notes || '')}</div>
-        </td>
-        <td>
-          <div class="cell-main">${escapeHtml(apt.date)}</div>
-          <div class="cell-sub">${escapeHtml(apt.time)}</div>
-        </td>
-        <td><span class="status-badge status-${escapeHtml(apt.status)}">${escapeHtml(apt.status)}</span></td>
-        <td>
-          <div class="action-row">
-            ${apt.status !== 'Completed' ? `<button class="btn btn-secondary btn-xs" data-act="Completed" data-id="${escapeHtml(apt.id)}">Done</button>` : ''}
-            ${apt.status !== 'Cancelled' ? `<button class="btn btn-ghost btn-xs" data-act="Cancelled" data-id="${escapeHtml(apt.id)}">Cancel</button>` : ''}
-            <a class="btn btn-whatsapp btn-xs" href="${escapeHtml(buildWhatsAppLink(apt.phone, buildConfirmMsg(apt)))}" target="_blank" rel="noopener">WA</a>
-            <button class="btn btn-secondary btn-xs" data-act="Calendar" data-id="${escapeHtml(apt.id)}">.ics</button>
-            <button class="btn btn-danger btn-xs" data-act="Delete" data-id="${escapeHtml(apt.id)}">Del</button>
-          </div>
-        </td>
-      `;
-      appointmentsTableBodyEl.appendChild(tr);
-    });
-  }
+  // Sprint 8.3: Render Today vs. Tomorrow Visual Day Slot Board
+  renderVisualSlotBoard(state.slots, apts);
+
+  // Sprint 8.3: Render Filtered Appointments Table
+  renderAppointmentsTable();
 
   // Call logs
   callLogsListEl.innerHTML = '';
@@ -241,6 +347,126 @@ function renderDashboard(state) {
       callLogsListEl.appendChild(div);
     });
   }
+}
+
+function renderVisualSlotBoard(slots, apts) {
+  if (!boardTodayGridEl || !boardTomorrowGridEl) return;
+  const todayDate = slots?.today?.date || '';
+  const tomorrowDate = slots?.tomorrow?.date || '';
+  if (boardTodayDateEl) boardTodayDateEl.textContent = todayDate;
+  if (boardTomorrowDateEl) boardTomorrowDateEl.textContent = tomorrowDate;
+
+  const renderDayGrid = (gridEl, dateStr) => {
+    gridEl.innerHTML = '';
+    STANDARD_SLOTS.forEach((slotTime) => {
+      const bookedApt = (apts || []).find(
+        (a) =>
+          a.date === dateStr &&
+          String(a.time || '').toUpperCase() === slotTime.toUpperCase() &&
+          a.status !== 'Cancelled'
+      );
+
+      const tile = document.createElement('div');
+      if (bookedApt) {
+        const firstName = bookedApt.patientName.split(' ')[0];
+        tile.className = 'slot-tile slot-tile-booked';
+        tile.title = `${bookedApt.patientName} — ${bookedApt.service} (${bookedApt.status})`;
+        tile.innerHTML = `
+          <span class="slot-tile-time">${escapeHtml(slotTime)}</span>
+          <span class="slot-tile-meta">Booked &bull; ${escapeHtml(firstName)}</span>
+        `;
+      } else {
+        tile.className = 'slot-tile slot-tile-open';
+        tile.title = `${dateStr} at ${slotTime} is open`;
+        tile.innerHTML = `
+          <span class="slot-tile-time">${escapeHtml(slotTime)}</span>
+          <span class="slot-tile-meta">Open Slot</span>
+        `;
+      }
+      gridEl.appendChild(tile);
+    });
+  };
+
+  renderDayGrid(boardTodayGridEl, todayDate);
+  renderDayGrid(boardTomorrowGridEl, tomorrowDate);
+}
+
+function renderAppointmentsTable() {
+  if (!appointmentsTableBodyEl) return;
+  const q = currentSearchQuery.trim().toLowerCase();
+
+  const filtered = (latestAppointments || []).filter((apt) => {
+    if (currentStatusFilter !== 'All' && apt.status !== currentStatusFilter) {
+      return false;
+    }
+    if (!q) return true;
+    return (
+      String(apt.patientName || '').toLowerCase().includes(q) ||
+      String(apt.phone || '').toLowerCase().includes(q) ||
+      String(apt.id || '').toLowerCase().includes(q) ||
+      String(apt.service || '').toLowerCase().includes(q) ||
+      String(apt.date || '').toLowerCase().includes(q)
+    );
+  });
+
+  appointmentsTableBodyEl.innerHTML = '';
+  if (!latestAppointments.length) {
+    appointmentsTableBodyEl.innerHTML =
+      '<tr><td colspan="5" class="empty-state">No appointments booked yet. Call Grace to create one!</td></tr>';
+    return;
+  }
+  if (!filtered.length) {
+    appointmentsTableBodyEl.innerHTML =
+      '<tr><td colspan="5" class="empty-state">No matching appointments found for your search or filter.</td></tr>';
+    return;
+  }
+
+  filtered.forEach((apt) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>
+        <div class="cell-main">${escapeHtml(apt.patientName)}</div>
+        <div class="cell-sub">${escapeHtml(apt.id)} &bull; ${escapeHtml(apt.phone)}</div>
+      </td>
+      <td>
+        <div class="cell-main">${escapeHtml(apt.service)}</div>
+        <div class="cell-sub">${escapeHtml(apt.notes || '')}</div>
+      </td>
+      <td>
+        <div class="cell-main">${escapeHtml(apt.date)}</div>
+        <div class="cell-sub">${escapeHtml(apt.time)}</div>
+      </td>
+      <td><span class="status-badge status-${escapeHtml(apt.status)}">${escapeHtml(apt.status)}</span></td>
+      <td>
+        <div class="action-row">
+          ${apt.status !== 'Completed' ? `<button class="btn btn-secondary btn-xs" data-act="Completed" data-id="${escapeHtml(apt.id)}">Done</button>` : ''}
+          ${apt.status !== 'Cancelled' ? `<button class="btn btn-ghost btn-xs" data-act="Cancelled" data-id="${escapeHtml(apt.id)}">Cancel</button>` : ''}
+          <a class="btn btn-whatsapp btn-xs" href="${escapeHtml(buildWhatsAppLink(apt.phone, buildConfirmMsg(apt)))}" target="_blank" rel="noopener">WA</a>
+          <button class="btn btn-secondary btn-xs" data-act="Calendar" data-id="${escapeHtml(apt.id)}">.ics</button>
+          <button class="btn btn-danger btn-xs" data-act="Delete" data-id="${escapeHtml(apt.id)}">Del</button>
+        </div>
+      </td>
+    `;
+    appointmentsTableBodyEl.appendChild(tr);
+  });
+}
+
+if (aptSearchInputEl) {
+  aptSearchInputEl.addEventListener('input', () => {
+    currentSearchQuery = aptSearchInputEl.value || '';
+    renderAppointmentsTable();
+  });
+}
+
+if (aptFilterGroupEl) {
+  aptFilterGroupEl.addEventListener('click', (e) => {
+    const pill = e.target.closest('button[data-status-filter]');
+    if (!pill) return;
+    currentStatusFilter = pill.getAttribute('data-status-filter') || 'All';
+    aptFilterGroupEl.querySelectorAll('.filter-pill').forEach((b) => b.classList.remove('active'));
+    pill.classList.add('active');
+    renderAppointmentsTable();
+  });
 }
 
 function populateSettings(c) {
@@ -415,28 +641,37 @@ appointmentsTableBodyEl.addEventListener('click', async (e) => {
 
   if (act === 'Calendar') {
     const apt = latestAppointments.find((a) => a.id === id);
-    if (apt) downloadIcsInvite(apt);
+    if (apt) {
+      downloadIcsInvite(apt);
+      showToast(`Calendar invite (${apt.id}.ics) downloaded!`, 'info');
+    }
     return;
   }
   if (act === 'Delete') {
     await fetch(`/api/appointments/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    showToast(`Appointment ${id} deleted.`, 'info');
   } else {
     await fetch(`/api/appointments/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status: act })
     });
+    showToast(`Appointment ${id} marked as ${act}!`, act === 'Cancelled' ? 'info' : 'success');
   }
   loadState();
 });
 
-refreshDashBtn.addEventListener('click', loadState);
+refreshDashBtn.addEventListener('click', async () => {
+  await loadState();
+  showToast('Clinic dashboard refreshed!', 'info');
+});
 
 urgentAlertsListEl.addEventListener('click', async (e) => {
   const btn = e.target.closest('button[data-resolve-alert]');
   if (!btn) return;
   const id = btn.getAttribute('data-resolve-alert');
   await fetch(`/api/alerts/${encodeURIComponent(id)}/resolve`, { method: 'PATCH' });
+  showToast(`Emergency alert ${id} marked as called back!`, 'success');
   loadState();
 });
 
@@ -457,10 +692,11 @@ clinicSettingsForm.addEventListener('submit', async (e) => {
     })
   });
   if (res.ok) {
-    clinicSaveMsgEl.textContent = 'Saved! Grace will use these details right away.';
+    clinicSaveMsgEl.textContent = '';
+    showToast(`Saved! ${setReceptionistNameEl.value.trim()} is updated for ${setClinicNameEl.value.trim()}.`, 'success');
     await loadState();
   } else {
-    clinicSaveMsgEl.textContent = 'Could not save settings.';
+    showToast('Could not save clinic settings.', 'danger');
   }
 });
 
@@ -468,7 +704,7 @@ geminiForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   const key = geminiKeyInputEl.value.trim();
   if (!key) {
-    geminiSaveMsgEl.textContent = 'Please paste a Gemini API key first.';
+    showToast('Please paste a Gemini API key first.', 'info');
     return;
   }
   const res = await fetch('/api/config/gemini', {
@@ -478,7 +714,8 @@ geminiForm.addEventListener('submit', async (e) => {
   });
   if (res.ok) {
     geminiKeyInputEl.value = '';
-    geminiSaveMsgEl.textContent = 'Gemini AI is now LIVE! Try speaking in English, Swahili, or Sheng.';
+    geminiSaveMsgEl.textContent = '';
+    showToast('Gemini AI is now LIVE! Speak in English, Swahili, or Sheng.', 'success');
     await loadState();
   }
 });
@@ -489,7 +726,8 @@ clearGeminiBtn.addEventListener('click', async () => {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ apiKey: '' })
   });
-  geminiSaveMsgEl.textContent = 'Switched back to Built-in Smart Mode.';
+  geminiSaveMsgEl.textContent = '';
+  showToast('Switched to Built-in Smart Mode.', 'info');
   await loadState();
 });
 
@@ -497,10 +735,11 @@ clearGeminiBtn.addEventListener('click', async () => {
 addServiceForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   if (!clinic) return;
+  const addedName = newServiceNameEl.value.trim();
   const updatedServices = [
     ...(clinic.services || []),
     {
-      name: newServiceNameEl.value.trim(),
+      name: addedName,
       price: newServicePriceEl.value.trim(),
       duration: newServiceDurationEl.value.trim() || '30 mins'
     }
@@ -512,7 +751,8 @@ addServiceForm.addEventListener('submit', async (e) => {
   });
   newServiceNameEl.value = '';
   newServicePriceEl.value = '';
-  clinicSaveMsgEl.textContent = 'Service added! Grace knows the new price now.';
+  clinicSaveMsgEl.textContent = '';
+  showToast(`Added "${addedName}" to live service list!`, 'success');
   await loadState();
 });
 
@@ -521,12 +761,14 @@ servicesPreviewListEl.addEventListener('click', async (e) => {
   const btn = e.target.closest('button[data-remove-service]');
   if (!btn || !clinic) return;
   const idx = parseInt(btn.getAttribute('data-remove-service'), 10);
+  const removed = (clinic.services || [])[idx];
   const updatedServices = (clinic.services || []).filter((_, i) => i !== idx);
   await fetch('/api/clinic', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ services: updatedServices })
   });
+  showToast(`Removed "${removed?.name || 'service'}" from list.`, 'info');
   await loadState();
 });
 
@@ -536,21 +778,24 @@ document.querySelectorAll('button[data-preset]').forEach((btn) => {
     const key = btn.getAttribute('data-preset');
     const preset = INDUSTRY_PRESETS[key];
     if (!preset) return;
-    presetSaveMsgEl.textContent = `Switching to ${preset.name}...`;
     const res = await fetch('/api/clinic', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(preset)
     });
     if (res.ok) {
-      presetSaveMsgEl.textContent = `Active Preset: ${preset.name} (${preset.receptionistName} is ready to take calls!)`;
+      presetSaveMsgEl.textContent = '';
+      showToast(`Switched to ${preset.name} (${preset.receptionistName} is ready)!`, 'success');
       await loadState();
     }
   });
 });
 
 bannerCalendarBtn.addEventListener('click', () => {
-  if (bookedAppointment) downloadIcsInvite(bookedAppointment);
+  if (bookedAppointment) {
+    downloadIcsInvite(bookedAppointment);
+    showToast(`Calendar invite (${bookedAppointment.id}.ics) downloaded!`, 'info');
+  }
 });
 
 // --- Voice Call Logic (Sprint 4) ---
@@ -558,8 +803,12 @@ function setCallState(mode, label) {
   callStatusTextEl.textContent = label;
   callStatusDotEl.className = `dot dot-${mode}`;
   voiceRingEl.className = 'voice-ring';
-  if (mode === 'listening') voiceRingEl.classList.add('listening');
-  if (mode === 'speaking') voiceRingEl.classList.add('speaking');
+  if (mode === 'listening' || mode === 'speaking' || mode === 'thinking') {
+    voiceRingEl.classList.add(mode);
+  }
+  if (voiceEqEl) {
+    voiceEqEl.className = `voice-eq ${mode || 'idle'}`;
+  }
 }
 
 function updateTimer() {
@@ -570,21 +819,74 @@ function updateTimer() {
   callTimerEl.textContent = `${mins}:${secs}`;
 }
 
+function showThinkingBubble() {
+  removeThinkingBubble();
+  const empty = transcriptListEl.querySelector('.empty-state');
+  if (empty) empty.remove();
+
+  const div = document.createElement('div');
+  div.id = 'thinkingBubble';
+  div.className = 'bubble bubble-assistant';
+  const name = escapeHtml(clinic?.receptionistName || 'Grace');
+  div.innerHTML = `
+    <div class="bubble-role"><span>${name}</span></div>
+    <div class="thinking-bubble">
+      <div class="thinking-dots"><span></span><span></span><span></span></div>
+      <span>${name} is checking the clinic diary...</span>
+    </div>
+  `;
+  transcriptListEl.appendChild(div);
+  transcriptListEl.scrollTop = transcriptListEl.scrollHeight;
+}
+
+function removeThinkingBubble() {
+  const existing = document.getElementById('thinkingBubble');
+  if (existing) existing.remove();
+}
+
 function appendBubble(role, text) {
+  removeThinkingBubble();
   const empty = transcriptListEl.querySelector('.empty-state');
   if (empty) empty.remove();
 
   const div = document.createElement('div');
   div.className = `bubble bubble-${role}`;
 
-  const roleLabel = document.createElement('div');
-  roleLabel.className = 'bubble-role';
-  roleLabel.textContent = role === 'assistant' ? (clinic?.receptionistName || 'Grace') : 'You';
+  const roleHeader = document.createElement('div');
+  roleHeader.className = 'bubble-role';
+
+  const roleName = document.createElement('span');
+  roleName.textContent = role === 'assistant' ? (clinic?.receptionistName || 'Grace') : 'You';
+  roleHeader.appendChild(roleName);
+
+  if (role === 'assistant') {
+    const replayBtn = document.createElement('button');
+    replayBtn.type = 'button';
+    replayBtn.className = 'replay-voice-btn';
+    replayBtn.title = 'Replay this reply out loud';
+    replayBtn.innerHTML = `
+      <svg class="icon icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+        <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+      </svg>
+      <span>Replay</span>
+    `;
+    replayBtn.addEventListener('click', () => {
+      speakText(
+        text,
+        () => {
+          setCallState('idle', callActive ? 'Your turn — click Tap to Speak' : `Ready to call ${clinic?.receptionistName || 'Grace'}`);
+        },
+        true
+      );
+    });
+    roleHeader.appendChild(replayBtn);
+  }
 
   const body = document.createElement('div');
   body.textContent = text;
 
-  div.appendChild(roleLabel);
+  div.appendChild(roleHeader);
   div.appendChild(body);
   transcriptListEl.appendChild(div);
   transcriptListEl.scrollTop = transcriptListEl.scrollHeight;
@@ -607,8 +909,8 @@ function pickNaturalVoice() {
   );
 }
 
-function speakText(text, onDone) {
-  if (!speakToggle.checked || !window.speechSynthesis || !text) {
+function speakText(text, onDone, forceSpeak = false) {
+  if ((!speakToggle.checked && !forceSpeak) || !window.speechSynthesis || !text) {
     if (onDone) onDone();
     return;
   }
@@ -702,14 +1004,14 @@ function startListening() {
 
   recognition.onstart = () => {
     isListening = true;
-    micBtn.textContent = 'Listening...';
+    setMicLabel('Listening...');
     setCallState('listening', 'Listening to you...');
     voiceHintEl.textContent = `Speak clearly now — ${clinic?.receptionistName || 'Grace'} is listening.`;
   };
 
   recognition.onresult = (event) => {
     isListening = false;
-    micBtn.textContent = 'Tap to Speak';
+    setMicLabel('Tap to Speak');
     const transcript = event.results[0][0].transcript;
     if (transcript && transcript.trim()) {
       sendCallerMessage(transcript.trim());
@@ -718,7 +1020,7 @@ function startListening() {
 
   recognition.onerror = (event) => {
     isListening = false;
-    micBtn.textContent = 'Tap to Speak';
+    setMicLabel('Tap to Speak');
     if (event.error === 'not-allowed') {
       micWarningEl.textContent = 'Microphone permission was blocked. Allow mic access in your browser address bar, or type below.';
       micWarningEl.classList.remove('hidden');
@@ -729,7 +1031,7 @@ function startListening() {
 
   recognition.onend = () => {
     isListening = false;
-    micBtn.textContent = 'Tap to Speak';
+    setMicLabel('Tap to Speak');
   };
 
   try {
@@ -750,7 +1052,7 @@ function stopListening() {
     recognition = null;
   }
   isListening = false;
-  micBtn.textContent = 'Tap to Speak';
+  setMicLabel('Tap to Speak');
 }
 
 async function sendCallerMessage(message) {
@@ -758,6 +1060,7 @@ async function sendCallerMessage(message) {
   appendBubble('user', message);
   history.push({ role: 'user', text: message });
   setCallState('thinking', `${clinic?.receptionistName || 'Grace'} is checking the clinic diary...`);
+  showThinkingBubble();
 
   try {
     const res = await fetch('/api/chat', {
@@ -775,6 +1078,7 @@ async function sendCallerMessage(message) {
       urgentCallDetailsEl.textContent =
         `${data.urgentAlert.id} — ${data.urgentAlert.callerName} (${data.urgentAlert.phone}): "${data.urgentAlert.symptom}"`;
       urgentCallBannerEl.classList.remove('hidden');
+      showToast('URGENT dental alert sent to dentist on duty!', 'danger');
       loadState();
     }
 
@@ -782,10 +1086,13 @@ async function sendCallerMessage(message) {
       bookedAppointment = data.appointment;
       if (data.actionType === 'rescheduled') {
         bookingBannerTitleEl.textContent = 'Appointment Rescheduled in Clinic Diary';
+        showToast(`Rescheduled ${data.appointment.patientName} to ${data.appointment.time}!`, 'info');
       } else if (data.actionType === 'cancelled') {
         bookingBannerTitleEl.textContent = 'Appointment Cancelled in Clinic Diary';
+        showToast(`Cancelled appointment for ${data.appointment.patientName}.`, 'info');
       } else {
         bookingBannerTitleEl.textContent = 'Appointment Saved to Clinic Diary';
+        showToast(`Booking saved for ${data.appointment.patientName} (${data.appointment.time})!`, 'success');
       }
       bookingDetailsEl.textContent =
         `${data.appointment.id} — ${data.appointment.patientName} | ${data.appointment.service} on ${data.appointment.date} at ${data.appointment.time}`;
@@ -808,6 +1115,7 @@ async function sendCallerMessage(message) {
       }
     });
   } catch {
+    removeThinkingBubble();
     setCallState('idle', 'Connection error');
     appendBubble('assistant', 'Sorry, I lost connection to the clinic server. Please check npm start.');
   }
@@ -826,8 +1134,7 @@ async function startCall() {
   callTimerEl.textContent = '00:00';
   timerInterval = setInterval(updateTimer, 1000);
 
-  callToggleBtn.textContent = 'End Call';
-  callToggleBtn.className = 'btn btn-danger btn-lg';
+  setCallButtonMode(true);
   micBtn.disabled = !SpeechRecognition;
 
   const greeting = `Hello, thank you for calling ${clinic?.name || 'Amani Dental Care'}! My name is ${clinic?.receptionistName || 'Grace'}. How can I help you today?`;
@@ -852,8 +1159,7 @@ async function endCall() {
   const durationSeconds = callStartTime ? Math.floor((Date.now() - callStartTime) / 1000) : 0;
   callStartTime = null;
 
-  callToggleBtn.textContent = 'Start Voice Call';
-  callToggleBtn.className = 'btn btn-primary btn-lg';
+  setCallButtonMode(false);
   micBtn.disabled = true;
   setCallState('idle', 'Call ended & saved');
   voiceHintEl.textContent = 'Call saved to Clinic Dashboard! Click "Start Voice Call" to test again.';

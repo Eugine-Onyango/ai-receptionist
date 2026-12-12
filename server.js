@@ -33,7 +33,7 @@ app.get('/api/health', wrap(async (req, res) => {
   res.json({
     status: 'ok',
     clinic: clinic.name,
-    sprint: '7C',
+    sprint: '8.4',
     storageMode: getStorageMode(),
     aiMode: runtimeGeminiKey ? 'gemini' : 'built-in',
     timestamp: new Date().toISOString()

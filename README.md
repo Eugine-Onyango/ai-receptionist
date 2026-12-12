@@ -3,11 +3,13 @@
 A real-life **"Never Miss a Call" AI Voice Receptionist** for dental and medical clinics, built step-by-step using Agile Sprints.
 
 ## What It Does
-- **Browser Voice Call Screen:** Call **Grace** (the AI receptionist) directly from your browser using your microphone and speakers, with hands-free auto-listen and live transcripts.
+- **Browser Voice Call Screen:** Call **Grace** (the AI receptionist) directly from your browser using your microphone and speakers, complete with a **7-bar live soundwave equalizer**, animated thinking dots, 1-click **Replay** on every reply, and a **Live Open Slots** strip.
+- **Clinical Light & Dark SaaS Themes:** 1-click theme switcher (`Plus Jakarta Sans` typography + crisp vector SVG icons + mobile-ready responsive layout) saved in `localStorage`.
 - **Zero-Hallucination Clinic Facts:** Reads real services, KES prices, opening hours, doctors, and accepted insurance (SHA, Jubilee, AAR, Britam, CIC, Madison, APA) from a single source of truth.
-- **Live Appointment Diary:** Checks real open slots, prevents double-booking, saves appointments to `data/clinic-db.json`, and generates an instant SMS confirmation preview.
-- **Live Clinic Dashboard:** Real-time KPIs, appointments table (`Done`, `Cancel`, `Del`), saved AI call logs with expandable transcripts, and white-label **Clinic Settings** so you can rebrand for any clinic in 2 minutes.
-- **Dual AI Brain:** Works out of the box in **Built-in Smart Mode**, or plug in a free **Google Gemini API key** for natural English, Swahili, and Sheng conversations.
+- **Voice Reschedule, Cancel & Emergency Triage:** Recognizes returning callers to move or cancel slots, and fires pulsing **RED URGENT ALERTS** to the Clinic Dashboard for dental emergencies.
+- **Permanent Supabase Postgres Diary:** Checks real open slots, prevents double-booking via a Postgres partial unique index, generates **1-click Kenyan WhatsApp confirmations (`wa.me/254...`)** and **`.ics` Calendar invites**, and falls back cleanly to local JSON if offline.
+- **Executive Clinic Dashboard & 4 Industry Presets:** Visual Today vs. Tomorrow hourly slot board, instant patient search & status filter pills, floating Toast notifications, editable services/prices, and 1-click presets for **Dental Clinic, Salon & Barbershop, Car Garage, and Airbnb Suites**.
+- **Dual AI Brain:** Powered by **Google Gemini (`gemini-3.5-flash-lite`)** in English, Swahili, and Sheng, with automatic fallback to Built-in Smart Mode.
 - **Phone Webhook Ready:** Includes `POST /api/webhooks/phone-booking` so Vapi, Retell AI, or Twilio can drop real phone call bookings straight into this dashboard.
 
 ## Quick Start
