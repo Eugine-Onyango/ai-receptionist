@@ -271,7 +271,10 @@
             </div>
             <div id="bookingDetails" class="booking-details"></div>
             <div class="sms-box">
-              <div class="sms-label">Instant SMS / WhatsApp Confirmation Preview</div>
+              <div class="sms-label">
+                <span>Instant SMS / WhatsApp Confirmation</span>
+                <span id="smsDeliveryBadge" class="cell-sub" style="margin-left: 8px; text-transform: none;"></span>
+              </div>
               <p id="smsText"></p>
               <div class="action-row" style="margin-top: 10px;">
                 <a id="bannerWhatsappBtn" href="#" target="_blank" rel="noopener" class="btn btn-whatsapp btn-sm">
@@ -642,6 +645,20 @@
             Forward when busy: <code>*67*AI_NUMBER#</code> &nbsp;&bull;&nbsp;
             Turn off forwarding: <code>##002#</code>
           </p>
+        </div>
+
+        <div class="golive-box" style="margin-top: 12px;">
+          <div class="panel-header" style="margin-bottom: 8px;">
+            <div class="section-label" style="margin-bottom: 0;">4. Automatic Midnight SMS (Africa's Talking — ~KES 0.80/SMS)</div>
+            <span id="smsModeStatusPill" class="pill pill-neutral">Checking SMS...</span>
+          </div>
+          <p class="call-log-summary" style="margin-bottom: 10px;">
+            Add <code>AT_USERNAME</code> (use <code>sandbox</code> for free simulator or your live username) and <code>AT_API_KEY</code> in Vercel Environment Variables to auto-text patients even at 11:00 PM!
+          </p>
+          <form id="testSmsForm" class="text-input-row">
+            <input type="text" id="testSmsPhoneInput" placeholder="Test Kenyan phone (e.g. 0722 123 456)" required />
+            <button type="submit" class="btn btn-primary btn-sm">Send Test SMS</button>
+          </form>
         </div>
       </section>
     </section>

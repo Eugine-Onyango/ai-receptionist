@@ -51,6 +51,7 @@ const bookingBannerEl = document.getElementById('bookingBanner');
 const bookingBannerTitleEl = document.getElementById('bookingBannerTitle');
 const bookingDetailsEl = document.getElementById('bookingDetails');
 const smsTextEl = document.getElementById('smsText');
+const smsDeliveryBadgeEl = document.getElementById('smsDeliveryBadge');
 const bannerWhatsappBtn = document.getElementById('bannerWhatsappBtn');
 const bannerCalendarBtn = document.getElementById('bannerCalendarBtn');
 const textForm = document.getElementById('textForm');
@@ -103,6 +104,9 @@ const copyWhatsappReplyBtn = document.getElementById('copyWhatsappReplyBtn');
 const copyPublicLinkBtn = document.getElementById('copyPublicLinkBtn');
 const copyVapiPromptBtn = document.getElementById('copyVapiPromptBtn');
 const copyBookingWebhookBtn = document.getElementById('copyBookingWebhookBtn');
+const smsModeStatusPillEl = document.getElementById('smsModeStatusPill');
+const testSmsForm = document.getElementById('testSmsForm');
+const testSmsPhoneInput = document.getElementById('testSmsPhoneInput');
 
 let latestAppointments = [];
 let isStaffAuthenticated = false;
@@ -406,6 +410,19 @@ async function loadState() {
 
     if (storageBadgeTextEl) {
       storageBadgeTextEl.textContent = pub.storageMode === 'supabase' ? 'Supabase Live' : 'Local Diary';
+    }
+
+    if (smsModeStatusPillEl) {
+      if (pub.smsMode === 'africastalking-live') {
+        smsModeStatusPillEl.textContent = 'Africa\'s Talking LIVE';
+        smsModeStatusPillEl.className = 'pill pill-live';
+      } else if (pub.smsMode === 'africastalking-sandbox') {
+        smsModeStatusPillEl.textContent = 'Africa\'s Talking Sandbox';
+        smsModeStatusPillEl.className = 'pill pill-sprint';
+      } else {
+        smsModeStatusPillEl.textContent = 'Preview Mode (Manual WA)';
+        smsModeStatusPillEl.className = 'pill pill-neutral';
+      }
     }
 
     renderCallSlotsStrip(pub.slots);
@@ -1026,6 +1043,28 @@ Always call the check_slots tool before confirming a time, and call book_appoint
   });
 }
 
+if (testSmsForm) {
+  testSmsForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const phone = testSmsPhoneInput.value.trim();
+    if (!phone) return;
+    const res = await fetch('/api/sms/test', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.delivery?.status === 'sent') {
+      showToast(data.delivery.note || `Test SMS sent to ${data.delivery.to}!`, 'success');
+      testSmsPhoneInput.value = '';
+    } else if (data.delivery?.status === 'preview-only') {
+      showToast('Preview Mode: Add AT_USERNAME & AT_API_KEY in Vercel to send real Kenyan SMS.', 'info');
+    } else {
+      showToast(data.delivery?.error || data.error || 'Could not send test SMS.', 'danger');
+    }
+  });
+}
+
 // --- Voice Call Logic (Sprint 4) ---
 function setCallState(mode, label) {
   callStatusTextEl.textContent = label;
@@ -1328,6 +1367,13 @@ async function sendCallerMessage(message) {
         `${data.appointment.id} — ${data.appointment.patientName} | ${data.appointment.service} on ${data.appointment.date} at ${data.appointment.time}`;
       const smsMsg = data.smsPreview || buildConfirmMsg(data.appointment);
       smsTextEl.textContent = smsMsg;
+      if (smsDeliveryBadgeEl) {
+        if (data.smsDelivery?.status === 'sent') {
+          smsDeliveryBadgeEl.textContent = `• Auto-SMS Sent to ${data.smsDelivery.to}!`;
+        } else {
+          smsDeliveryBadgeEl.textContent = '• Preview Mode (click WA or add Africa\'s Talking)';
+        }
+      }
       if (bannerWhatsappBtn) {
         bannerWhatsappBtn.href = buildWhatsAppLink(data.appointment.phone, smsMsg);
       }

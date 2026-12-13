@@ -8,6 +8,7 @@ const {
   cancelAppointmentByCaller,
   createUrgentAlert
 } = require('./db');
+const { sendAutoSms } = require('./sms');
 
 // In-memory state per call session for the Built-in Smart Receptionist mode
 const builtInSessions = new Map();
@@ -465,11 +466,18 @@ async function handleCallerMessage({ sessionId, message, history = [], apiKey })
     urgentAlert = await createUrgentAlert(result.urgentAlert);
   }
 
+  // Sprint 11: Automatically fire Kenyan SMS confirmation via Africa's Talking (if configured)
+  let smsDelivery = null;
+  if (appointment && smsPreview) {
+    smsDelivery = await sendAutoSms(appointment.phone, smsPreview);
+  }
+
   return {
     reply: result.reply,
     appointment,
     actionType,
     smsPreview,
+    smsDelivery,
     urgentAlert,
     mode,
     warning

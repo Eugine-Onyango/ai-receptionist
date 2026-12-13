@@ -16,6 +16,7 @@ const {
   updateClinicProfile
 } = require('./db');
 const { handleCallerMessage, resetSession } = require('./ai-brain');
+const { getSmsMode, sendAutoSms } = require('./sms');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -116,8 +117,9 @@ app.get('/api/health', wrap(async (req, res) => {
   res.json({
     status: 'ok',
     clinic: clinic.name,
-    sprint: '10',
+    sprint: '11',
     storageMode: getStorageMode(),
+    smsMode: getSmsMode(),
     aiMode: runtimeGeminiKey ? 'gemini' : 'built-in',
     timestamp: new Date().toISOString()
   });
@@ -139,6 +141,7 @@ app.get('/api/public/state', wrap(async (req, res) => {
       tomorrow: { date: tomorrow, available: tomorrowSlots }
     },
     storageMode: getStorageMode(),
+    smsMode: getSmsMode(),
     aiMode: runtimeGeminiKey ? 'gemini' : 'built-in',
     isStaff: isValidStaffSession(req)
   });
@@ -284,6 +287,7 @@ app.get('/api/state', requireStaff, wrap(async (req, res) => {
       tomorrow: { date: tomorrow, available: tomorrowSlots }
     },
     storageMode: getStorageMode(),
+    smsMode: getSmsMode(),
     aiMode: runtimeGeminiKey ? 'gemini' : 'built-in',
     isStaff: true
   });
@@ -347,6 +351,20 @@ app.post('/api/config/gemini', requireStaff, (req, res) => {
   runtimeGeminiKey = apiKey.trim();
   res.json({ ok: true, aiMode: runtimeGeminiKey ? 'gemini' : 'built-in' });
 });
+
+// Sprint 11: Staff-Only Test SMS Endpoint (Africa's Talking)
+app.post('/api/sms/test', requireStaff, wrap(async (req, res) => {
+  const { phone = '', message = '' } = req.body || {};
+  if (!phone.trim()) {
+    return res.status(400).json({ error: 'Phone number is required (e.g. 0722123456).' });
+  }
+  const { clinic } = await getDb();
+  const bodyText =
+    message.trim() ||
+    `Test SMS from ${clinic.name}: Grace's automatic 24/7 SMS confirmation via Africa's Talking is active!`;
+  const delivery = await sendAutoSms(phone.trim(), bodyText);
+  res.json({ ok: delivery.status === 'sent', delivery });
+}));
 
 // Helper: Extract arguments from Vapi (toolCallList), Retell ({ args }), or flat JSON
 function parsePhoneToolRequest(body = {}) {
@@ -447,13 +465,16 @@ app.post('/api/webhooks/phone-booking', wrap(async (req, res) => {
 
   const { clinic } = await getDb();
   const spoken = `Confirmed! ${result.appointment.patientName} is booked at ${clinic.name} for ${result.appointment.service} on ${result.appointment.date} at ${result.appointment.time}.`;
+  const smsBody = `Hi ${result.appointment.patientName}, your appointment at ${clinic.name} for ${result.appointment.service} is CONFIRMED for ${result.appointment.date} at ${result.appointment.time}. Location: ${clinic.location}. Need changes? Call ${clinic.phone}.`;
+  const smsDelivery = await sendAutoSms(result.appointment.phone, smsBody);
+
   return sendPhoneToolResponse(res, {
     provider,
     toolCallId,
     status: 201,
     ok: true,
     message: spoken,
-    extra: { appointment: result.appointment }
+    extra: { appointment: result.appointment, smsDelivery }
   });
 }));
 
