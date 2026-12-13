@@ -9,6 +9,17 @@ const themeToggleBtn = document.getElementById('themeToggleBtn');
 const themeIconSun = document.getElementById('themeIconSun');
 const themeIconMoon = document.getElementById('themeIconMoon');
 const themeToggleLabel = document.getElementById('themeToggleLabel');
+const staffAuthBtn = document.getElementById('staffAuthBtn');
+const staffIconLock = document.getElementById('staffIconLock');
+const staffIconUnlock = document.getElementById('staffIconUnlock');
+const staffAuthLabel = document.getElementById('staffAuthLabel');
+const publicModePillEl = document.getElementById('publicModePill');
+const staffOnlyTabs = document.querySelectorAll('.staff-only');
+const staffLoginModal = document.getElementById('staffLoginModal');
+const staffLoginForm = document.getElementById('staffLoginForm');
+const staffPasswordInput = document.getElementById('staffPasswordInput');
+const staffLoginErrorEl = document.getElementById('staffLoginError');
+const staffLoginCancelBtn = document.getElementById('staffLoginCancelBtn');
 const bookingCountBadgeEl = document.getElementById('bookingCountBadge');
 const urgentCountBadgeEl = document.getElementById('urgentCountBadge');
 const tabButtons = document.querySelectorAll('.tab-btn');
@@ -88,6 +99,7 @@ const newServiceDurationEl = document.getElementById('newServiceDuration');
 const presetSaveMsgEl = document.getElementById('presetSaveMsg');
 
 let latestAppointments = [];
+let isStaffAuthenticated = false;
 let currentStatusFilter = 'All';
 let currentSearchQuery = '';
 const STANDARD_SLOTS = ['09:00 AM', '10:00 AM', '11:00 AM', '02:00 PM', '03:00 PM', '04:00 PM'];
@@ -233,28 +245,132 @@ function setCallButtonMode(active) {
 }
 
 // --- Tab Switching ---
+function switchTab(target) {
+  if ((target === 'dashboard' || target === 'settings') && !isStaffAuthenticated) {
+    openStaffModal();
+    return;
+  }
+  tabButtons.forEach((b) => b.classList.remove('active'));
+  const activeBtn = document.querySelector(`.tab-btn[data-tab="${target}"]`);
+  if (activeBtn) activeBtn.classList.add('active');
+  tabPanels.forEach((p) => p.classList.add('hidden'));
+  const panel = document.getElementById(`tab-${target}`);
+  if (panel) panel.classList.remove('hidden');
+  if (target === 'dashboard' || target === 'settings') {
+    loadState();
+  }
+}
+
 tabButtons.forEach((btn) => {
   btn.addEventListener('click', () => {
     const target = btn.getAttribute('data-tab');
-    tabButtons.forEach((b) => b.classList.remove('active'));
-    btn.classList.add('active');
-    tabPanels.forEach((p) => p.classList.add('hidden'));
-    const panel = document.getElementById(`tab-${target}`);
-    if (panel) panel.classList.remove('hidden');
-    if (target === 'dashboard' || target === 'settings') {
-      loadState();
-    }
+    switchTab(target);
   });
 });
 
-// --- Load Full State ---
+// --- Sprint 9: Staff Lock / Login Modal ---
+function setStaffUiState(unlocked) {
+  isStaffAuthenticated = Boolean(unlocked);
+  staffOnlyTabs.forEach((el) => {
+    if (isStaffAuthenticated) el.classList.remove('hidden');
+    else el.classList.add('hidden');
+  });
+
+  if (publicModePillEl) {
+    if (isStaffAuthenticated) publicModePillEl.classList.add('hidden');
+    else publicModePillEl.classList.remove('hidden');
+  }
+
+  if (staffAuthBtn) {
+    if (isStaffAuthenticated) {
+      staffAuthBtn.classList.add('unlocked');
+      if (staffIconLock) staffIconLock.classList.add('hidden');
+      if (staffIconUnlock) staffIconUnlock.classList.remove('hidden');
+      if (staffAuthLabel) staffAuthLabel.textContent = 'Lock Desk';
+    } else {
+      staffAuthBtn.classList.remove('unlocked');
+      if (staffIconLock) staffIconLock.classList.remove('hidden');
+      if (staffIconUnlock) staffIconUnlock.classList.add('hidden');
+      if (staffAuthLabel) staffAuthLabel.textContent = 'Staff Login';
+    }
+  }
+
+  if (!isStaffAuthenticated) {
+    latestAppointments = [];
+    if (appointmentsTableBodyEl) appointmentsTableBodyEl.innerHTML = '';
+    if (callLogsListEl) callLogsListEl.innerHTML = '';
+    switchTab('call');
+  }
+}
+
+function openStaffModal() {
+  if (!staffLoginModal) return;
+  staffLoginErrorEl.classList.add('hidden');
+  staffPasswordInput.value = '';
+  staffLoginModal.classList.remove('hidden');
+  setTimeout(() => staffPasswordInput.focus(), 60);
+}
+
+function closeStaffModal() {
+  if (!staffLoginModal) return;
+  staffLoginModal.classList.add('hidden');
+}
+
+if (staffAuthBtn) {
+  staffAuthBtn.addEventListener('click', async () => {
+    if (isStaffAuthenticated) {
+      await fetch('/api/auth/logout', { method: 'POST' });
+      setStaffUiState(false);
+      showToast('Staff desk locked — back in Public Patient Mode.', 'info');
+    } else {
+      openStaffModal();
+    }
+  });
+}
+
+if (staffLoginCancelBtn) {
+  staffLoginCancelBtn.addEventListener('click', closeStaffModal);
+}
+
+if (staffLoginModal) {
+  staffLoginModal.addEventListener('click', (e) => {
+    if (e.target === staffLoginModal) closeStaffModal();
+  });
+}
+
+if (staffLoginForm) {
+  staffLoginForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    staffLoginErrorEl.classList.add('hidden');
+    const password = staffPasswordInput.value.trim();
+    const res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password })
+    });
+    if (res.ok) {
+      closeStaffModal();
+      setStaffUiState(true);
+      showToast('Staff desk unlocked! Clinic Dashboard & Settings are open.', 'success');
+      await loadState();
+      switchTab('dashboard');
+    } else {
+      const data = await res.json().catch(() => ({}));
+      staffLoginErrorEl.textContent = data.error || 'Incorrect staff password.';
+      staffLoginErrorEl.classList.remove('hidden');
+      staffPasswordInput.select();
+    }
+  });
+}
+
+// --- Load State (Public for Patients, Full Dashboard for Logged-in Staff) ---
 async function loadState() {
   try {
-    const res = await fetch('/api/state');
-    const state = await res.json();
-    clinic = state.clinic;
+    const pubRes = await fetch('/api/public/state');
+    const pub = await pubRes.json();
+    clinic = pub.clinic;
 
-    // Header & Brand
+    // Header & Brand (Public safe info only)
     clinicNameEl.textContent = clinic.name;
     clinicMetaEl.textContent = `${clinic.location} | ${clinic.phone}`;
     const initials = clinic.name
@@ -270,7 +386,7 @@ async function loadState() {
       callStatusTextEl.textContent = `Ready to call ${clinic.receptionistName}`;
     }
 
-    if (state.aiMode === 'gemini') {
+    if (pub.aiMode === 'gemini') {
       if (aiModeTextEl) aiModeTextEl.textContent = 'Gemini AI Live';
       else aiModeBadgeEl.textContent = 'Gemini AI Live';
       aiModeBadgeEl.className = 'pill pill-live';
@@ -283,12 +399,20 @@ async function loadState() {
     }
 
     if (storageBadgeTextEl) {
-      storageBadgeTextEl.textContent = state.storageMode === 'supabase' ? 'Supabase Live' : 'Local Diary';
+      storageBadgeTextEl.textContent = pub.storageMode === 'supabase' ? 'Supabase Live' : 'Local Diary';
     }
 
-    renderCallSlotsStrip(state.slots);
-    renderDashboard(state);
-    populateSettings(clinic);
+    renderCallSlotsStrip(pub.slots);
+    setStaffUiState(pub.isStaff);
+
+    if (pub.isStaff) {
+      const staffRes = await fetch('/api/state');
+      if (staffRes.ok) {
+        const staffState = await staffRes.json();
+        renderDashboard(staffState);
+        populateSettings(staffState.clinic);
+      }
+    }
   } catch {
     clinicMetaEl.textContent = 'Could not reach server. Make sure npm start is running.';
   }

@@ -1,4 +1,5 @@
 require('dotenv').config();
+const crypto = require('crypto');
 const express = require('express');
 const path = require('path');
 const {
@@ -21,27 +22,109 @@ const PORT = process.env.PORT || 3000;
 
 let runtimeGeminiKey = process.env.GEMINI_API_KEY || '';
 
+// --- Sprint 9: Staff Authentication (Stateless HMAC-SHA256 HttpOnly Cookie) ---
+const STAFF_PASSWORD = (process.env.STAFF_PASSWORD || 'amani2026').trim();
+const SESSION_SECRET =
+  process.env.SESSION_SECRET ||
+  crypto.createHash('sha256').update(`amani-session-v1:${STAFF_PASSWORD}`).digest('hex');
+const COOKIE_NAME = 'amani_staff_session';
+const SESSION_TTL_MS = 1000 * 60 * 60 * 12; // 12 hours
+
+function parseCookies(req) {
+  const header = req.headers.cookie || '';
+  const out = {};
+  header.split(';').forEach((part) => {
+    const idx = part.indexOf('=');
+    if (idx > 0) {
+      const k = part.slice(0, idx).trim();
+      const v = part.slice(idx + 1).trim();
+      out[k] = decodeURIComponent(v);
+    }
+  });
+  return out;
+}
+
+function signSessionToken() {
+  const payload = Buffer.from(
+    JSON.stringify({ role: 'staff', exp: Date.now() + SESSION_TTL_MS })
+  ).toString('base64url');
+  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+function isValidStaffSession(req) {
+  try {
+    const cookies = parseCookies(req);
+    const token = cookies[COOKIE_NAME];
+    if (!token || !token.includes('.')) return false;
+    const [payload, sig] = token.split('.');
+    const expected = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
+    const a = Buffer.from(sig);
+    const b = Buffer.from(expected);
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return false;
+    const decoded = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    return decoded.role === 'staff' && typeof decoded.exp === 'number' && decoded.exp > Date.now();
+  } catch {
+    return false;
+  }
+}
+
+function safeComparePasswords(provided, expected) {
+  const a = crypto.createHash('sha256').update(String(provided || '')).digest();
+  const b = crypto.createHash('sha256').update(String(expected || '')).digest();
+  return crypto.timingSafeEqual(a, b);
+}
+
+function requireStaff(req, res, next) {
+  if (!isValidStaffSession(req)) {
+    return res.status(401).json({ error: 'Staff login required.' });
+  }
+  next();
+}
+
+function setSessionCookie(res, token) {
+  const isProd = Boolean(process.env.VERCEL || process.env.NODE_ENV === 'production');
+  const parts = [
+    `${COOKIE_NAME}=${encodeURIComponent(token)}`,
+    'Path=/',
+    'HttpOnly',
+    'SameSite=Lax',
+    `Max-Age=${Math.floor(SESSION_TTL_MS / 1000)}`
+  ];
+  if (isProd) parts.push('Secure');
+  res.setHeader('Set-Cookie', parts.join('; '));
+}
+
+function clearSessionCookie(res) {
+  const isProd = Boolean(process.env.VERCEL || process.env.NODE_ENV === 'production');
+  const parts = [`${COOKIE_NAME}=`, 'Path=/', 'HttpOnly', 'SameSite=Lax', 'Max-Age=0'];
+  if (isProd) parts.push('Secure');
+  res.setHeader('Set-Cookie', parts.join('; '));
+}
+
 app.use(express.json({ limit: '1mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Helper to catch async route errors cleanly
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
-// Health check endpoint
+// ============================================================================
+// PUBLIC ROUTES (Safe for Patients — Zero Patient PII Exposed!)
+// ============================================================================
+
 app.get('/api/health', wrap(async (req, res) => {
   const { clinic } = await getDb();
   res.json({
     status: 'ok',
     clinic: clinic.name,
-    sprint: '8.4',
+    sprint: '9',
     storageMode: getStorageMode(),
     aiMode: runtimeGeminiKey ? 'gemini' : 'built-in',
     timestamp: new Date().toISOString()
   });
 }));
 
-// Combined dashboard state endpoint
-app.get('/api/state', wrap(async (req, res) => {
+// Public state for the Patient "Call Grace" screen (clinic profile + open slots ONLY)
+app.get('/api/public/state', wrap(async (req, res) => {
   const db = await getDb();
   const today = getDateOffset(0);
   const tomorrow = getDateOffset(1);
@@ -51,43 +134,42 @@ app.get('/api/state', wrap(async (req, res) => {
   ]);
   res.json({
     clinic: db.clinic,
-    appointments: db.appointments,
-    callLogs: db.callLogs,
-    urgentAlerts: db.urgentAlerts || [],
     slots: {
       today: { date: today, available: todaySlots },
       tomorrow: { date: tomorrow, available: tomorrowSlots }
     },
     storageMode: getStorageMode(),
-    aiMode: runtimeGeminiKey ? 'gemini' : 'built-in'
+    aiMode: runtimeGeminiKey ? 'gemini' : 'built-in',
+    isStaff: isValidStaffSession(req)
   });
 }));
 
-// Urgent Triage Alerts
-app.patch('/api/alerts/:id/resolve', wrap(async (req, res) => {
-  const updated = await resolveUrgentAlert(req.params.id);
-  if (!updated) return res.status(404).json({ error: 'Alert not found.' });
-  res.json(updated);
-}));
+// Staff Auth Endpoints
+app.get('/api/auth/me', (req, res) => {
+  res.json({ authenticated: isValidStaffSession(req) });
+});
 
-app.delete('/api/alerts/:id', wrap(async (req, res) => {
-  const ok = await deleteUrgentAlert(req.params.id);
-  if (!ok) return res.status(404).json({ error: 'Alert not found.' });
-  res.json({ ok: true });
-}));
+app.post('/api/auth/login', (req, res) => {
+  const { password = '' } = req.body || {};
+  if (!safeComparePasswords(password.trim(), STAFF_PASSWORD)) {
+    return res.status(401).json({ error: 'Incorrect staff password.' });
+  }
+  const token = signSessionToken();
+  setSessionCookie(res, token);
+  res.json({ ok: true, authenticated: true });
+});
 
-// Clinic profile endpoints
+app.post('/api/auth/logout', (req, res) => {
+  clearSessionCookie(res);
+  res.json({ ok: true, authenticated: false });
+});
+
+// Public Clinic Info & Open Slots (no patient PII)
 app.get('/api/clinic', wrap(async (req, res) => {
   const db = await getDb();
   res.json(db.clinic);
 }));
 
-app.put('/api/clinic', wrap(async (req, res) => {
-  const updated = await updateClinicProfile(req.body || {});
-  res.json(updated);
-}));
-
-// Open slots endpoint
 app.get('/api/slots', wrap(async (req, res) => {
   if (req.query.date) {
     return res.json({ date: req.query.date, available: await getAvailableSlots(req.query.date) });
@@ -104,39 +186,7 @@ app.get('/api/slots', wrap(async (req, res) => {
   });
 }));
 
-// Appointments CRUD
-app.get('/api/appointments', wrap(async (req, res) => {
-  const db = await getDb();
-  res.json(db.appointments);
-}));
-
-app.post('/api/appointments', wrap(async (req, res) => {
-  const { patientName, phone, service, date, time, notes } = req.body || {};
-  if (!patientName || !service) {
-    return res.status(400).json({ error: 'patientName and service are required.' });
-  }
-  const result = await createAppointment({ patientName, phone, service, date, time, notes });
-  if (result.error) return res.status(409).json({ error: result.error });
-  res.status(201).json(result.appointment);
-}));
-
-app.patch('/api/appointments/:id', wrap(async (req, res) => {
-  const { status } = req.body || {};
-  if (!['Confirmed', 'Completed', 'Cancelled'].includes(status)) {
-    return res.status(400).json({ error: 'Status must be Confirmed, Completed, or Cancelled.' });
-  }
-  const updated = await updateAppointmentStatus(req.params.id, status);
-  if (!updated) return res.status(404).json({ error: 'Appointment not found.' });
-  res.json(updated);
-}));
-
-app.delete('/api/appointments/:id', wrap(async (req, res) => {
-  const ok = await deleteAppointment(req.params.id);
-  if (!ok) return res.status(404).json({ error: 'Appointment not found.' });
-  res.json({ ok: true });
-}));
-
-// AI Receptionist Chat Endpoint
+// Public Voice AI Call Endpoints (Patients talk to Grace & log their own call)
 app.post('/api/chat', wrap(async (req, res) => {
   const { sessionId = 'default', message = '', history = [] } = req.body || {};
   if (!message.trim()) {
@@ -157,25 +207,12 @@ app.post('/api/chat/reset', (req, res) => {
   res.json({ ok: true });
 });
 
-// Call Logs
-app.get('/api/calls', wrap(async (req, res) => {
-  const db = await getDb();
-  res.json(db.callLogs);
-}));
-
 app.post('/api/calls', wrap(async (req, res) => {
   const log = await saveCallLog(req.body || {});
-  res.status(201).json(log);
+  res.status(201).json({ ok: true, id: log.id });
 }));
 
-// Optional runtime Gemini API key configuration (kept in memory, never saved to git)
-app.post('/api/config/gemini', (req, res) => {
-  const { apiKey = '' } = req.body || {};
-  runtimeGeminiKey = apiKey.trim();
-  res.json({ ok: true, aiMode: runtimeGeminiKey ? 'gemini' : 'built-in' });
-});
-
-// Helper: Split text into <= 180-char chunks at sentence/word boundaries for smooth MP3 TTS
+// Cross-Device MP3 Voice Stream
 function splitTtsChunks(text, maxLen = 180) {
   const clean = String(text || '').replace(/\s+/g, ' ').trim();
   if (!clean) return [];
@@ -184,7 +221,7 @@ function splitTtsChunks(text, maxLen = 180) {
   const chunks = [];
   let remaining = clean;
   while (remaining.length > maxLen) {
-    let slice = remaining.slice(0, maxLen);
+    const slice = remaining.slice(0, maxLen);
     let cut = Math.max(slice.lastIndexOf('. '), slice.lastIndexOf('! '), slice.lastIndexOf('? '), slice.lastIndexOf(', '));
     if (cut < 40) cut = slice.lastIndexOf(' ');
     if (cut <= 0) cut = maxLen;
@@ -196,7 +233,6 @@ function splitTtsChunks(text, maxLen = 180) {
   return chunks;
 }
 
-// Cross-Device MP3 Voice Stream (works reliably on Android, iPhone, Edge & Chrome!)
 app.get('/api/tts', wrap(async (req, res) => {
   const text = String(req.query.text || '').trim().slice(0, 900);
   if (!text) {
@@ -226,8 +262,99 @@ app.get('/api/tts', wrap(async (req, res) => {
   res.send(combined);
 }));
 
-// Real Phone Webhook (Vapi / Retell AI / Twilio)
+// ============================================================================
+// STAFF-ONLY PROTECTED ROUTES (Returns 401 Unauthorized Without Staff Login!)
+// ============================================================================
+
+app.get('/api/state', requireStaff, wrap(async (req, res) => {
+  const db = await getDb();
+  const today = getDateOffset(0);
+  const tomorrow = getDateOffset(1);
+  const [todaySlots, tomorrowSlots] = await Promise.all([
+    getAvailableSlots(today),
+    getAvailableSlots(tomorrow)
+  ]);
+  res.json({
+    clinic: db.clinic,
+    appointments: db.appointments,
+    callLogs: db.callLogs,
+    urgentAlerts: db.urgentAlerts || [],
+    slots: {
+      today: { date: today, available: todaySlots },
+      tomorrow: { date: tomorrow, available: tomorrowSlots }
+    },
+    storageMode: getStorageMode(),
+    aiMode: runtimeGeminiKey ? 'gemini' : 'built-in',
+    isStaff: true
+  });
+}));
+
+app.put('/api/clinic', requireStaff, wrap(async (req, res) => {
+  const updated = await updateClinicProfile(req.body || {});
+  res.json(updated);
+}));
+
+app.get('/api/appointments', requireStaff, wrap(async (req, res) => {
+  const db = await getDb();
+  res.json(db.appointments);
+}));
+
+app.post('/api/appointments', requireStaff, wrap(async (req, res) => {
+  const { patientName, phone, service, date, time, notes } = req.body || {};
+  if (!patientName || !service) {
+    return res.status(400).json({ error: 'patientName and service are required.' });
+  }
+  const result = await createAppointment({ patientName, phone, service, date, time, notes });
+  if (result.error) return res.status(409).json({ error: result.error });
+  res.status(201).json(result.appointment);
+}));
+
+app.patch('/api/appointments/:id', requireStaff, wrap(async (req, res) => {
+  const { status } = req.body || {};
+  if (!['Confirmed', 'Completed', 'Cancelled'].includes(status)) {
+    return res.status(400).json({ error: 'Status must be Confirmed, Completed, or Cancelled.' });
+  }
+  const updated = await updateAppointmentStatus(req.params.id, status);
+  if (!updated) return res.status(404).json({ error: 'Appointment not found.' });
+  res.json(updated);
+}));
+
+app.delete('/api/appointments/:id', requireStaff, wrap(async (req, res) => {
+  const ok = await deleteAppointment(req.params.id);
+  if (!ok) return res.status(404).json({ error: 'Appointment not found.' });
+  res.json({ ok: true });
+}));
+
+app.get('/api/calls', requireStaff, wrap(async (req, res) => {
+  const db = await getDb();
+  res.json(db.callLogs);
+}));
+
+app.patch('/api/alerts/:id/resolve', requireStaff, wrap(async (req, res) => {
+  const updated = await resolveUrgentAlert(req.params.id);
+  if (!updated) return res.status(404).json({ error: 'Alert not found.' });
+  res.json(updated);
+}));
+
+app.delete('/api/alerts/:id', requireStaff, wrap(async (req, res) => {
+  const ok = await deleteUrgentAlert(req.params.id);
+  if (!ok) return res.status(404).json({ error: 'Alert not found.' });
+  res.json({ ok: true });
+}));
+
+app.post('/api/config/gemini', requireStaff, (req, res) => {
+  const { apiKey = '' } = req.body || {};
+  runtimeGeminiKey = apiKey.trim();
+  res.json({ ok: true, aiMode: runtimeGeminiKey ? 'gemini' : 'built-in' });
+});
+
+// Real Phone Webhook (Protected by optional WEBHOOK_SECRET header)
 app.post('/api/webhooks/phone-booking', wrap(async (req, res) => {
+  const webhookSecret = (process.env.WEBHOOK_SECRET || '').trim();
+  if (webhookSecret && req.headers['x-webhook-secret'] !== webhookSecret) {
+    return res.status(401).json({ ok: false, message: 'Invalid webhook secret.' });
+  }
+
   const payload = req.body || {};
   const { patientName, phone, service, date, time, notes } = payload;
 
@@ -271,7 +398,7 @@ if (require.main === module) {
     try {
       const { clinic } = await getDb();
       console.log(`${clinic.name} server listening on http://localhost:${PORT}`);
-      console.log(`Storage: ${getStorageMode()} | AI Mode: ${runtimeGeminiKey ? 'Google Gemini (Live AI)' : 'Built-in Smart Receptionist'}`);
+      console.log(`Storage: ${getStorageMode()} | AI Mode: ${runtimeGeminiKey ? 'Google Gemini (Live AI)' : 'Built-in Smart Receptionist'} | Staff Lock: ENABLED`);
     } catch (err) {
       console.log(`Server listening on http://localhost:${PORT} (DB startup note: ${err.message})`);
     }
