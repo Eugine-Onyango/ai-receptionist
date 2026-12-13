@@ -175,6 +175,57 @@ app.post('/api/config/gemini', (req, res) => {
   res.json({ ok: true, aiMode: runtimeGeminiKey ? 'gemini' : 'built-in' });
 });
 
+// Helper: Split text into <= 180-char chunks at sentence/word boundaries for smooth MP3 TTS
+function splitTtsChunks(text, maxLen = 180) {
+  const clean = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!clean) return [];
+  if (clean.length <= maxLen) return [clean];
+
+  const chunks = [];
+  let remaining = clean;
+  while (remaining.length > maxLen) {
+    let slice = remaining.slice(0, maxLen);
+    let cut = Math.max(slice.lastIndexOf('. '), slice.lastIndexOf('! '), slice.lastIndexOf('? '), slice.lastIndexOf(', '));
+    if (cut < 40) cut = slice.lastIndexOf(' ');
+    if (cut <= 0) cut = maxLen;
+    else cut += 1;
+    chunks.push(remaining.slice(0, cut).trim());
+    remaining = remaining.slice(cut).trim();
+  }
+  if (remaining) chunks.push(remaining);
+  return chunks;
+}
+
+// Cross-Device MP3 Voice Stream (works reliably on Android, iPhone, Edge & Chrome!)
+app.get('/api/tts', wrap(async (req, res) => {
+  const text = String(req.query.text || '').trim().slice(0, 900);
+  if (!text) {
+    return res.status(400).json({ error: 'text query parameter is required.' });
+  }
+
+  const chunks = splitTtsChunks(text, 180);
+  const buffers = [];
+
+  for (const chunk of chunks) {
+    const ttsUrl =
+      `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=en&q=${encodeURIComponent(chunk)}`;
+    const response = await fetch(ttsUrl, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+      }
+    });
+    if (!response.ok) {
+      throw new Error(`Upstream TTS returned ${response.status}`);
+    }
+    buffers.push(Buffer.from(await response.arrayBuffer()));
+  }
+
+  const combined = Buffer.concat(buffers);
+  res.setHeader('Content-Type', 'audio/mpeg');
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.send(combined);
+}));
+
 // Real Phone Webhook (Vapi / Retell AI / Twilio)
 app.post('/api/webhooks/phone-booking', wrap(async (req, res) => {
   const payload = req.body || {};

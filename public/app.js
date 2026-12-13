@@ -17,6 +17,7 @@ const tabPanels = document.querySelectorAll('.tab-panel');
 // Call Panel Elements
 const callStatusDotEl = document.getElementById('callStatusDot');
 const callStatusTextEl = document.getElementById('callStatusText');
+const testAudioBtn = document.getElementById('testAudioBtn');
 const callTimerEl = document.getElementById('callTimer');
 const voiceRingEl = document.getElementById('voiceRing');
 const voiceEqEl = document.getElementById('voiceEq');
@@ -138,6 +139,51 @@ let bookedAppointment = null;
 let recognition = null;
 let isListening = false;
 let activeUtterance = null; // Prevent Chrome/Edge from garbage-collecting TTS mid-speech
+const voiceAudio = new Audio(); // Persistent HTML5 audio element unlocked on user tap (works on iOS, Android & Desktop)
+voiceAudio.preload = 'auto';
+let audioUnlocked = false;
+
+// Tiny 44-byte silent WAV data URI used once during a user click/tap to unlock mobile browser audio autoplay
+const SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
+function unlockAudioEngine() {
+  if (audioUnlocked) return;
+  try {
+    voiceAudio.src = SILENT_WAV;
+    const p = voiceAudio.play();
+    if (p && typeof p.then === 'function') {
+      p.then(() => {
+        voiceAudio.pause();
+        voiceAudio.currentTime = 0;
+        audioUnlocked = true;
+      }).catch(() => {});
+    }
+  } catch { /* ignore */ }
+
+  // Also prime Web Speech synthesis synchronously inside user gesture for offline fallback
+  if (window.speechSynthesis) {
+    try {
+      const prime = new SpeechSynthesisUtterance('');
+      prime.volume = 0;
+      window.speechSynthesis.speak(prime);
+    } catch { /* ignore */ }
+  }
+}
+
+function stopAllSpeech() {
+  try {
+    voiceAudio.onended = null;
+    voiceAudio.onerror = null;
+    voiceAudio.pause();
+    voiceAudio.currentTime = 0;
+  } catch { /* ignore */ }
+
+  if (window.speechSynthesis && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch { /* ignore */ }
+  }
+}
 
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
@@ -263,6 +309,7 @@ function renderCallSlotsStrip(slots) {
       btn.textContent = timeStr;
       btn.title = `Ask Grace to book ${dayWord} at ${timeStr}`;
       btn.addEventListener('click', () => {
+        unlockAudioEngine();
         sendCallerMessage(`I would like to book an appointment ${dayWord} at ${timeStr}`);
       });
       container.appendChild(btn);
@@ -872,6 +919,7 @@ function appendBubble(role, text) {
       <span>Replay</span>
     `;
     replayBtn.addEventListener('click', () => {
+      unlockAudioEngine();
       speakText(
         text,
         () => {
@@ -895,107 +943,108 @@ function appendBubble(role, text) {
 function pickNaturalVoice() {
   const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
   if (!voices.length) return null;
-  // Prefer reliable local OS voices first so Edge/Chrome never silently drop audio on turn 2+
   const localEn = voices.filter((v) => v.localService && v.lang && v.lang.startsWith('en'));
-  const preferredLocal =
-    localEn.find((v) => /zira|hazel|susan|samantha|aria|jenny|female/i.test(v.name)) ||
-    localEn[0];
-  if (preferredLocal) return preferredLocal;
-
   return (
-    voices.find((v) => /aria|jenny|zira|samantha|google us english/i.test(v.name)) ||
+    localEn.find((v) => /zira|hazel|susan|samantha|aria|jenny|female/i.test(v.name)) ||
+    localEn[0] ||
     voices.find((v) => v.lang && v.lang.startsWith('en')) ||
     voices[0]
   );
 }
 
+// Offline/Backup Browser Web Speech TTS (fixed: no gesture-breaking delay and no voice.lang mismatch)
+function speakWithBrowserFallback(text, finishOnce) {
+  if (!window.speechSynthesis) {
+    finishOnce();
+    return;
+  }
+
+  try {
+    if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+      window.speechSynthesis.cancel();
+    }
+    const utterance = new SpeechSynthesisUtterance(text);
+    activeUtterance = utterance;
+
+    const voice = pickNaturalVoice();
+    if (voice) {
+      utterance.voice = voice;
+      utterance.lang = voice.lang; // Match the exact voice language tag so Windows/Android never stalls!
+    } else {
+      utterance.lang = 'en-US';
+    }
+    utterance.rate = 1.0;
+    utterance.pitch = 1.0;
+
+    // Safety max-duration timer so the call never hangs if a browser drops onend
+    const maxWaitMs = Math.max(4000, Math.min(text.length * 95, 22000));
+    const safetyTimer = setTimeout(finishOnce, maxWaitMs);
+
+    utterance.onstart = () => {
+      setCallState('speaking', `${clinic?.receptionistName || 'Grace'} is speaking...`);
+    };
+    utterance.onend = () => {
+      clearTimeout(safetyTimer);
+      finishOnce();
+    };
+    utterance.onerror = () => {
+      clearTimeout(safetyTimer);
+      finishOnce();
+    };
+
+    setCallState('speaking', `${clinic?.receptionistName || 'Grace'} is speaking...`);
+    window.speechSynthesis.resume();
+    window.speechSynthesis.speak(utterance);
+  } catch {
+    finishOnce();
+  }
+}
+
+// Primary Cross-Device Voice Engine: Streams real MP3 audio via /api/tts (works on Laptop + Phone!), falls back to Web Speech if offline
 function speakText(text, onDone, forceSpeak = false) {
-  if ((!speakToggle.checked && !forceSpeak) || !window.speechSynthesis || !text) {
+  if ((!speakToggle.checked && !forceSpeak) || !text) {
     if (onDone) onDone();
     return;
   }
 
-  // Make sure microphone is completely released before speaking (fixes Windows/Edge mute bug)
+  // Completely release microphone before playing audio
   stopListening();
+  stopAllSpeech();
 
   let finished = false;
   const finishOnce = () => {
     if (finished) return;
     finished = true;
     activeUtterance = null;
-    if (onDone) setTimeout(onDone, 350); // Brief pause before re-opening mic
+    if (onDone) setTimeout(onDone, 320);
   };
 
-  try {
-    window.speechSynthesis.cancel();
-  } catch {
-    // ignore
+  setCallState('speaking', `${clinic?.receptionistName || 'Grace'} is speaking...`);
+
+  const ttsSrc = `/api/tts?text=${encodeURIComponent(text)}`;
+  voiceAudio.src = ttsSrc;
+  audioUnlocked = true;
+
+  voiceAudio.onended = () => {
+    finishOnce();
+  };
+
+  voiceAudio.onerror = () => {
+    // Automatic fallback to local browser speechSynthesis if /api/tts is unreachable
+    speakWithBrowserFallback(text, finishOnce);
+  };
+
+  const playPromise = voiceAudio.play();
+  if (playPromise && typeof playPromise.catch === 'function') {
+    playPromise.catch(() => {
+      speakWithBrowserFallback(text, finishOnce);
+    });
   }
-
-  // Wait 200ms after cancel() so Chromium doesn't silently drop the new utterance
-  setTimeout(() => {
-    const startUtterance = (useDefaultVoice) => {
-      const utterance = new SpeechSynthesisUtterance(text);
-      activeUtterance = utterance;
-
-      if (!useDefaultVoice) {
-        const voice = pickNaturalVoice();
-        if (voice) utterance.voice = voice;
-      }
-      utterance.lang = 'en-US';
-      utterance.rate = 1.0;
-      utterance.pitch = 1.0;
-
-      let started = false;
-      const startGuard = setTimeout(() => {
-        if (!started && !finished) {
-          if (!useDefaultVoice) {
-            // Retry once with browser default voice if the chosen voice stalled
-            window.speechSynthesis.cancel();
-            setTimeout(() => startUtterance(true), 120);
-          } else {
-            finishOnce();
-          }
-        }
-      }, 1800);
-
-      utterance.onstart = () => {
-        started = true;
-        clearTimeout(startGuard);
-        setCallState('speaking', `${clinic?.receptionistName || 'Grace'} is speaking...`);
-      };
-
-      utterance.onend = () => {
-        clearTimeout(startGuard);
-        finishOnce();
-      };
-
-      utterance.onerror = () => {
-        clearTimeout(startGuard);
-        if (!useDefaultVoice && !started) {
-          setTimeout(() => startUtterance(true), 120);
-        } else {
-          finishOnce();
-        }
-      };
-
-      setCallState('speaking', `${clinic?.receptionistName || 'Grace'} is speaking...`);
-      try {
-        window.speechSynthesis.resume();
-        window.speechSynthesis.speak(utterance);
-      } catch {
-        clearTimeout(startGuard);
-        finishOnce();
-      }
-    };
-
-    startUtterance(false);
-  }, 200);
 }
 
 function startListening() {
   if (!SpeechRecognition || isListening) return;
-  if (window.speechSynthesis) window.speechSynthesis.cancel();
+  stopAllSpeech();
 
   recognition = new SpeechRecognition();
   recognition.lang = 'en-KE';
@@ -1153,7 +1202,7 @@ async function startCall() {
 async function endCall() {
   callActive = false;
   stopListening();
-  if (window.speechSynthesis) window.speechSynthesis.cancel();
+  stopAllSpeech();
   if (timerInterval) clearInterval(timerInterval);
 
   const durationSeconds = callStartTime ? Math.floor((Date.now() - callStartTime) / 1000) : 0;
@@ -1188,17 +1237,36 @@ async function endCall() {
 }
 
 callToggleBtn.addEventListener('click', () => {
+  unlockAudioEngine();
   if (callActive) endCall();
   else startCall();
 });
 
+if (testAudioBtn) {
+  testAudioBtn.addEventListener('click', () => {
+    unlockAudioEngine();
+    const name = clinic?.receptionistName || 'Grace';
+    const cName = clinic?.name || 'Amani Dental Care';
+    showToast(`Playing voice check for ${name}...`, 'info');
+    speakText(
+      `Audio check! Hi there, this is ${name} from ${cName}, and my voice is working loud and clear!`,
+      () => {
+        setCallState('idle', callActive ? 'Your turn — click Tap to Speak' : `Ready to call ${name}`);
+      },
+      true
+    );
+  });
+}
+
 micBtn.addEventListener('click', () => {
+  unlockAudioEngine();
   if (isListening) stopListening();
   else startListening();
 });
 
 textForm.addEventListener('submit', (e) => {
   e.preventDefault();
+  unlockAudioEngine();
   const val = textInput.value.trim();
   if (!val) return;
   textInput.value = '';
@@ -1225,6 +1293,7 @@ clearBtn.addEventListener('click', async () => {
 
 document.querySelectorAll('.chip').forEach((chip) => {
   chip.addEventListener('click', () => {
+    unlockAudioEngine();
     const text = chip.getAttribute('data-text');
     if (text) sendCallerMessage(text);
   });
