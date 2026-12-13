@@ -116,7 +116,7 @@ app.get('/api/health', wrap(async (req, res) => {
   res.json({
     status: 'ok',
     clinic: clinic.name,
-    sprint: '9',
+    sprint: '10',
     storageMode: getStorageMode(),
     aiMode: runtimeGeminiKey ? 'gemini' : 'built-in',
     timestamp: new Date().toISOString()
@@ -348,20 +348,80 @@ app.post('/api/config/gemini', requireStaff, (req, res) => {
   res.json({ ok: true, aiMode: runtimeGeminiKey ? 'gemini' : 'built-in' });
 });
 
-// Real Phone Webhook (Protected by optional WEBHOOK_SECRET header)
-app.post('/api/webhooks/phone-booking', wrap(async (req, res) => {
+// Helper: Extract arguments from Vapi (toolCallList), Retell ({ args }), or flat JSON
+function parsePhoneToolRequest(body = {}) {
+  // Vapi native tool-calls format
+  const vapiCalls = body?.message?.toolCallList || body?.message?.toolCalls;
+  if (Array.isArray(vapiCalls) && vapiCalls.length > 0) {
+    const first = vapiCalls[0];
+    let args = first?.function?.arguments || first?.arguments || {};
+    if (typeof args === 'string') {
+      try { args = JSON.parse(args); } catch { args = {}; }
+    }
+    return { provider: 'vapi', toolCallId: first.id || 'tool_1', args };
+  }
+  // Retell AI native tool format
+  if (body && typeof body.args === 'object' && body.args !== null) {
+    return { provider: 'retell', toolCallId: null, args: body.args };
+  }
+  // Flat JSON (Twilio / Zapier / direct test)
+  return { provider: 'flat', toolCallId: null, args: body || {} };
+}
+
+function sendPhoneToolResponse(res, { provider, toolCallId, status = 200, ok = true, message, extra = {} }) {
+  if (provider === 'vapi') {
+    return res.status(200).json({
+      results: [{ toolCallId: toolCallId || 'tool_1', result: message }]
+    });
+  }
+  if (provider === 'retell') {
+    return res.status(status).json({ ok, result: message, ...extra });
+  }
+  return res.status(status).json({ ok, spokenConfirmation: message, ...extra });
+}
+
+function verifyWebhookSecret(req, res) {
   const webhookSecret = (process.env.WEBHOOK_SECRET || '').trim();
   if (webhookSecret && req.headers['x-webhook-secret'] !== webhookSecret) {
-    return res.status(401).json({ ok: false, message: 'Invalid webhook secret.' });
+    res.status(401).json({ ok: false, message: 'Invalid webhook secret.' });
+    return false;
   }
+  return true;
+}
 
-  const payload = req.body || {};
-  const { patientName, phone, service, date, time, notes } = payload;
+// Sprint 10: Real Phone Webhook — Check Live Supabase Open Slots (Vapi / Retell / Twilio)
+app.post('/api/webhooks/check-slots', wrap(async (req, res) => {
+  if (!verifyWebhookSecret(req, res)) return;
+  const { provider, toolCallId, args } = parsePhoneToolRequest(req.body);
+  const date = (args.date || '').trim() || getDateOffset(1);
+  const available = await getAvailableSlots(date);
+  const { clinic } = await getDb();
+  const message = available.length
+    ? `Open slots at ${clinic.name} on ${date} are: ${available.join(', ')}.`
+    : `Sorry, ${clinic.name} is fully booked on ${date}. Please check another day.`;
+
+  return sendPhoneToolResponse(res, {
+    provider,
+    toolCallId,
+    ok: true,
+    message,
+    extra: { date, available }
+  });
+}));
+
+// Real Phone Webhook — Book Appointment (Supports Vapi, Retell AI & Flat JSON)
+app.post('/api/webhooks/phone-booking', wrap(async (req, res) => {
+  if (!verifyWebhookSecret(req, res)) return;
+  const { provider, toolCallId, args } = parsePhoneToolRequest(req.body);
+  const { patientName, phone, service, date, time, notes } = args;
 
   if (!patientName || !service) {
-    return res.status(400).json({
+    return sendPhoneToolResponse(res, {
+      provider,
+      toolCallId,
+      status: 400,
       ok: false,
-      message: 'Please provide patientName and service to book an appointment.'
+      message: 'Please ask the caller for their full name and the service they need before booking.'
     });
   }
 
@@ -372,18 +432,28 @@ app.post('/api/webhooks/phone-booking', wrap(async (req, res) => {
     date: date || getDateOffset(1),
     time: time || '10:00 AM',
     source: 'Live Phone Call',
-    notes: notes || 'Booked via Live Phone Webhook'
+    notes: notes || `Booked via ${provider.toUpperCase()} Phone Webhook`
   });
 
   if (result.error) {
-    return res.status(409).json({ ok: false, message: result.error });
+    return sendPhoneToolResponse(res, {
+      provider,
+      toolCallId,
+      status: 409,
+      ok: false,
+      message: `${result.error} Ask the caller to pick another open slot.`
+    });
   }
 
   const { clinic } = await getDb();
-  res.status(201).json({
+  const spoken = `Confirmed! ${result.appointment.patientName} is booked at ${clinic.name} for ${result.appointment.service} on ${result.appointment.date} at ${result.appointment.time}.`;
+  return sendPhoneToolResponse(res, {
+    provider,
+    toolCallId,
+    status: 201,
     ok: true,
-    appointment: result.appointment,
-    spokenConfirmation: `Confirmed! ${result.appointment.patientName} is booked at ${clinic.name} for ${result.appointment.service} on ${result.appointment.date} at ${result.appointment.time}.`
+    message: spoken,
+    extra: { appointment: result.appointment }
   });
 }));
 

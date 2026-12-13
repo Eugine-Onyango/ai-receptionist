@@ -97,6 +97,12 @@ const newServiceNameEl = document.getElementById('newServiceName');
 const newServicePriceEl = document.getElementById('newServicePrice');
 const newServiceDurationEl = document.getElementById('newServiceDuration');
 const presetSaveMsgEl = document.getElementById('presetSaveMsg');
+const webhookCheckSlotsUrlEl = document.getElementById('webhookCheckSlotsUrl');
+const webhookBookingUrlEl = document.getElementById('webhookBookingUrl');
+const copyWhatsappReplyBtn = document.getElementById('copyWhatsappReplyBtn');
+const copyPublicLinkBtn = document.getElementById('copyPublicLinkBtn');
+const copyVapiPromptBtn = document.getElementById('copyVapiPromptBtn');
+const copyBookingWebhookBtn = document.getElementById('copyBookingWebhookBtn');
 
 let latestAppointments = [];
 let isStaffAuthenticated = false;
@@ -968,6 +974,57 @@ bannerCalendarBtn.addEventListener('click', () => {
     showToast(`Calendar invite (${bookedAppointment.id}.ics) downloaded!`, 'info');
   }
 });
+
+// --- Sprint 10: Go-Live Kit Copy Helpers ---
+const originUrl = window.location.origin;
+if (webhookCheckSlotsUrlEl) webhookCheckSlotsUrlEl.textContent = `${originUrl}/api/webhooks/check-slots`;
+if (webhookBookingUrlEl) webhookBookingUrlEl.textContent = `${originUrl}/api/webhooks/phone-booking`;
+
+async function copyTextWithToast(text, label) {
+  try {
+    await navigator.clipboard.writeText(text);
+    showToast(`${label} copied to clipboard!`, 'success');
+  } catch {
+    showToast('Could not auto-copy — please copy manually.', 'info');
+  }
+}
+
+if (copyPublicLinkBtn) {
+  copyPublicLinkBtn.addEventListener('click', () => {
+    copyTextWithToast(originUrl, 'Public Patient Link');
+  });
+}
+
+if (copyWhatsappReplyBtn) {
+  copyWhatsappReplyBtn.addEventListener('click', () => {
+    const cName = clinic?.name || 'Amani Dental Care';
+    const rName = clinic?.receptionistName || 'Grace';
+    const msg = `Hi! Thanks for messaging ${cName}. Our front desk is currently assisting patients — tap here to speak live with ${rName}, our 24/7 AI Receptionist (prices, hours & instant booking): ${originUrl}`;
+    copyTextWithToast(msg, 'WhatsApp Auto-Reply');
+  });
+}
+
+if (copyBookingWebhookBtn) {
+  copyBookingWebhookBtn.addEventListener('click', () => {
+    copyTextWithToast(`${originUrl}/api/webhooks/phone-booking`, 'Booking Webhook URL');
+  });
+}
+
+if (copyVapiPromptBtn) {
+  copyVapiPromptBtn.addEventListener('click', () => {
+    const c = clinic || {};
+    const services = (c.services || []).map((s) => `- ${s.name}: ${s.price} (${s.duration})`).join('\n');
+    const prompt = `You are ${c.receptionistName || 'Grace'}, the warm, polite AI phone receptionist for ${c.name || 'Amani Dental Care'}.
+Keep replies short (1-2 sentences) and natural. You understand English, Swahili, and Kenyan Sheng.
+Location: ${c.location || ''}
+Hours: ${c.hours || ''}
+Insurance: ${c.insurance || ''}
+Services & Prices:\n${services}
+
+Always call the check_slots tool before confirming a time, and call book_appointment once you collect service, date (YYYY-MM-DD), time, caller full name, and phone number.`;
+    copyTextWithToast(prompt, 'Vapi / Retell System Prompt');
+  });
+}
 
 // --- Voice Call Logic (Sprint 4) ---
 function setCallState(mode, label) {

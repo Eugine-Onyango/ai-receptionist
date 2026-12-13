@@ -593,6 +593,57 @@
           </div>
         </section>
       </div>
+
+      <!-- Sprint 10: Go-Live Kit (Website, WhatsApp Auto-Reply & Real Phone Number Webhooks) -->
+      <section class="card" style="margin-top: 18px;">
+        <h3 class="heading-with-icon" style="margin-bottom: 6px;">
+          <svg class="icon icon-sm text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"></path>
+          </svg>
+          <span>Go-Live Kit: Website Link, WhatsApp Auto-Reply &amp; Real Phone Line (Vapi / Retell)</span>
+        </h3>
+        <p class="subtitle" style="margin-bottom: 14px;">
+          Use these 1-click copy tools to put Grace on a clinic's WhatsApp Business auto-reply today — or connect a real dial-in phone number via Vapi or Retell AI.
+        </p>
+
+        <div class="golive-grid">
+          <div class="golive-box">
+            <div class="section-label">1. Free Today — Website, Google Maps &amp; WhatsApp Bio</div>
+            <p class="call-log-summary" style="margin-bottom: 10px;">
+              Copy a ready-made WhatsApp Business Away/Greeting message or public link for patients (Staff Dashboard stays locked!).
+            </p>
+            <div class="action-row">
+              <button type="button" id="copyWhatsappReplyBtn" class="btn btn-whatsapp btn-sm">Copy WhatsApp Auto-Reply</button>
+              <button type="button" id="copyPublicLinkBtn" class="btn btn-secondary btn-sm">Copy Patient Link</button>
+            </div>
+          </div>
+
+          <div class="golive-box">
+            <div class="section-label">2. Real Phone Line — Vapi / Retell AI Webhooks</div>
+            <div class="code-line">
+              <span>Check Slots:</span>
+              <code id="webhookCheckSlotsUrl">/api/webhooks/check-slots</code>
+            </div>
+            <div class="code-line" style="margin-bottom: 10px;">
+              <span>Book Slot:</span>
+              <code id="webhookBookingUrl">/api/webhooks/phone-booking</code>
+            </div>
+            <div class="action-row">
+              <button type="button" id="copyVapiPromptBtn" class="btn btn-primary btn-sm">Copy Vapi / Retell Prompt</button>
+              <button type="button" id="copyBookingWebhookBtn" class="btn btn-secondary btn-sm">Copy Booking URL</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="golive-box" style="margin-top: 12px;">
+          <div class="section-label">3. Kenyan Call Forwarding Codes (Safaricom &amp; Airtel — Dial From Clinic Phone)</div>
+          <p class="call-log-summary">
+            Forward when unanswered: <code>*61*AI_NUMBER#</code> &nbsp;&bull;&nbsp;
+            Forward when busy: <code>*67*AI_NUMBER#</code> &nbsp;&bull;&nbsp;
+            Turn off forwarding: <code>##002#</code>
+          </p>
+        </div>
+      </section>
     </section>
   </div>
 
