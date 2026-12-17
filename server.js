@@ -13,7 +13,9 @@ const {
   resolveUrgentAlert,
   deleteUrgentAlert,
   saveCallLog,
-  updateClinicProfile
+  updateClinicProfile,
+  getAppointmentsDueForReminder,
+  markReminderSent
 } = require('./db');
 const { handleCallerMessage, resetSession } = require('./ai-brain');
 const { getSmsMode, sendAutoSms } = require('./sms');
@@ -385,6 +387,82 @@ app.post('/api/sms/test', requireStaff, wrap(async (req, res) => {
     `Test SMS from ${clinic.name}: Grace's automatic 24/7 SMS confirmation via Africa's Talking is active!`;
   const delivery = await sendAutoSms(phone.trim(), bodyText);
   res.json({ ok: delivery.status === 'sent', delivery });
+}));
+
+// ============================================================================
+// SPRINT 13: Appointment Reminder Runner (shared by cron & manual staff trigger)
+// ============================================================================
+
+async function runReminders() {
+  const targetDate = getDateOffset(1); // Always remind for tomorrow's appointments
+  const due = await getAppointmentsDueForReminder(targetDate);
+  const { clinic } = await getDb();
+
+  const results = [];
+  let sent = 0;
+  let previewOnly = 0;
+
+  for (const apt of due) {
+    const body =
+      `Reminder: Hi ${apt.patientName}, your ${apt.service} at ${clinic.name} is TOMORROW ` +
+      `(${apt.date} at ${apt.time}). Location: ${clinic.location}. ` +
+      `Need to reschedule? Call ${clinic.phone}.`;
+
+    const delivery = await sendAutoSms(apt.phone, body);
+
+    // Mark as sent whenever we actually attempted delivery (sent or preview-only)
+    if (delivery.status === 'sent' || delivery.status === 'preview-only') {
+      await markReminderSent(apt.id);
+      if (delivery.status === 'sent') sent++;
+      else previewOnly++;
+    }
+
+    results.push({
+      id: apt.id,
+      patientName: apt.patientName,
+      phone: apt.phone,
+      smsStatus: delivery.status,
+      smsNote: delivery.note || delivery.error || ''
+    });
+  }
+
+  return {
+    date: targetDate,
+    checked: due.length,
+    sent,
+    previewOnly,
+    results
+  };
+}
+
+// GET /api/cron/reminders — Vercel Cron job (daily at 05:00 UTC = 08:00 EAT)
+// Protected by CRON_SECRET if set, OR valid staff session
+app.get('/api/cron/reminders', wrap(async (req, res) => {
+  const cronSecret = (process.env.CRON_SECRET || '').trim();
+  if (cronSecret) {
+    const authHeader = req.headers['authorization'] || '';
+    const tokenMatch = authHeader.match(/^Bearer\s+(.+)$/i);
+    const providedToken = tokenMatch ? tokenMatch[1].trim() : '';
+    // Constant-time comparison to prevent timing attacks
+    const a = Buffer.from(
+      crypto.createHash('sha256').update(providedToken).digest('hex')
+    );
+    const b = Buffer.from(
+      crypto.createHash('sha256').update(cronSecret).digest('hex')
+    );
+    const tokenValid = a.length === b.length && crypto.timingSafeEqual(a, b);
+    if (!tokenValid && !isValidStaffSession(req)) {
+      return res.status(401).json({ error: 'Unauthorized. Provide CRON_SECRET Bearer token or staff session.' });
+    }
+  }
+  const summary = await runReminders();
+  res.json({ ok: true, ...summary });
+}));
+
+// POST /api/reminders/run — Staff-triggered manual reminder run from Dashboard
+app.post('/api/reminders/run', requireStaff, wrap(async (req, res) => {
+  const summary = await runReminders();
+  res.json({ ok: true, ...summary });
 }));
 
 // Helper: Extract arguments from Vapi (toolCallList), Retell ({ args }), or flat JSON

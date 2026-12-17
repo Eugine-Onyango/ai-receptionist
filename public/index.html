@@ -436,14 +436,23 @@
               <h3>Booked Appointments</h3>
               <p class="subtitle">Updates live whenever Grace books a patient on a call</p>
             </div>
-            <button id="refreshDashBtn" class="btn btn-ghost btn-sm">
-              <svg class="icon icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <polyline points="23 4 23 10 17 10"></polyline>
-                <polyline points="1 20 1 14 7 14"></polyline>
-                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
-              </svg>
-              <span>Refresh</span>
-            </button>
+            <div class="action-row" style="gap: 8px;">
+              <button id="sendRemindersBtn" class="btn btn-primary btn-sm" title="Send 24-hour reminder SMS to all unreminded tomorrow appointments">
+                <svg class="icon icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M22 17H2a3 3 0 0 0 3-3V9a7 7 0 0 1 14 0v5a3 3 0 0 0 3 3z"></path>
+                  <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+                </svg>
+                <span>Send Tomorrow's Reminders</span>
+              </button>
+              <button id="refreshDashBtn" class="btn btn-ghost btn-sm">
+                <svg class="icon icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="23 4 23 10 17 10"></polyline>
+                  <polyline points="1 20 1 14 7 14"></polyline>
+                  <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                </svg>
+                <span>Refresh</span>
+              </button>
+            </div>
           </div>
 
           <!-- Sprint 8.3: Instant Patient Search + Status Filter Pills -->
@@ -477,6 +486,7 @@
                   <th>Service</th>
                   <th>Date &amp; Time</th>
                   <th>Status</th>
+                  <th>SMS</th>
                   <th>Actions</th>
                 </tr>
               </thead>

@@ -85,6 +85,7 @@ const mapAptFromRow = (r) => ({
   status: r.status,
   source: r.source,
   notes: r.notes,
+  reminderSent: Boolean(r.reminder_sent),
   createdAt: r.created_at
 });
 
@@ -126,6 +127,7 @@ function getDefaultData() {
         status: 'Confirmed',
         source: 'AI Receptionist',
         notes: 'First-time visit, using Jubilee insurance',
+        reminderSent: false,
         createdAt: new Date(Date.now() - 3600 * 1000 * 2).toISOString()
       },
       {
@@ -138,6 +140,7 @@ function getDefaultData() {
         status: 'Confirmed',
         source: 'AI Receptionist',
         notes: 'Routine 6-month checkup',
+        reminderSent: false,
         createdAt: new Date(Date.now() - 3600 * 1000).toISOString()
       }
     ],
@@ -243,6 +246,7 @@ async function createAppointment(input) {
     status: 'Confirmed',
     source: input.source || 'AI Receptionist',
     notes: (input.notes || '').trim() || 'Booked via AI Receptionist',
+    reminderSent: false,
     createdAt: new Date().toISOString()
   };
   db.appointments.unshift(appointment);
@@ -509,6 +513,36 @@ async function updateClinicProfile(updates) {
   return db.clinic;
 }
 
+async function getAppointmentsDueForReminder(dateStr) {
+  if (getSupabaseConfig()) {
+    const rows = await sbFetch(
+      `appointments?date=eq.${encodeURIComponent(dateStr)}&status=eq.Confirmed&reminder_sent=eq.false&select=*`
+    );
+    return (rows || []).map(mapAptFromRow);
+  }
+  const db = readLocalDb();
+  return db.appointments.filter(
+    (a) => a.date === dateStr && a.status === 'Confirmed' && !a.reminderSent
+  );
+}
+
+async function markReminderSent(id) {
+  if (getSupabaseConfig()) {
+    const rows = await sbFetch(`appointments?id=eq.${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      prefer: 'return=representation',
+      body: { reminder_sent: true }
+    });
+    return rows && rows[0] ? mapAptFromRow(rows[0]) : null;
+  }
+  const db = readLocalDb();
+  const apt = db.appointments.find((a) => a.id === id);
+  if (!apt) return null;
+  apt.reminderSent = true;
+  writeLocalDb(db);
+  return apt;
+}
+
 module.exports = {
   getDb,
   getStorageMode,
@@ -524,5 +558,7 @@ module.exports = {
   resolveUrgentAlert,
   deleteUrgentAlert,
   saveCallLog,
-  updateClinicProfile
+  updateClinicProfile,
+  getAppointmentsDueForReminder,
+  markReminderSent
 };

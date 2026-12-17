@@ -70,6 +70,7 @@ const urgentAlertsListEl = document.getElementById('urgentAlertsList');
 const appointmentsTableBodyEl = document.getElementById('appointmentsTableBody');
 const callLogsListEl = document.getElementById('callLogsList');
 const refreshDashBtn = document.getElementById('refreshDashBtn');
+const sendRemindersBtn = document.getElementById('sendRemindersBtn');
 const boardTodayDateEl = document.getElementById('boardTodayDate');
 const boardTomorrowDateEl = document.getElementById('boardTomorrowDate');
 const boardTodayGridEl = document.getElementById('boardTodayGrid');
@@ -606,17 +607,20 @@ function renderAppointmentsTable() {
   appointmentsTableBodyEl.innerHTML = '';
   if (!latestAppointments.length) {
     appointmentsTableBodyEl.innerHTML =
-      '<tr><td colspan="5" class="empty-state">No appointments booked yet. Call Grace to create one!</td></tr>';
+      '<tr><td colspan="6" class="empty-state">No appointments booked yet. Call Grace to create one!</td></tr>';
     return;
   }
   if (!filtered.length) {
     appointmentsTableBodyEl.innerHTML =
-      '<tr><td colspan="5" class="empty-state">No matching appointments found for your search or filter.</td></tr>';
+      '<tr><td colspan="6" class="empty-state">No matching appointments found for your search or filter.</td></tr>';
     return;
   }
 
   filtered.forEach((apt) => {
     const tr = document.createElement('tr');
+    const reminderCell = apt.reminderSent
+      ? `<span class="status-badge status-Completed" title="24-hour reminder SMS sent">Reminded</span>`
+      : `<span class="cell-sub" title="Reminder not yet sent">&mdash;</span>`;
     tr.innerHTML = `
       <td>
         <div class="cell-main">${escapeHtml(apt.patientName)}</div>
@@ -631,6 +635,7 @@ function renderAppointmentsTable() {
         <div class="cell-sub">${escapeHtml(apt.time)}</div>
       </td>
       <td><span class="status-badge status-${escapeHtml(apt.status)}">${escapeHtml(apt.status)}</span></td>
+      <td>${reminderCell}</td>
       <td>
         <div class="action-row">
           ${apt.status !== 'Completed' ? `<button class="btn btn-secondary btn-xs" data-act="Completed" data-id="${escapeHtml(apt.id)}">Done</button>` : ''}
@@ -859,6 +864,37 @@ refreshDashBtn.addEventListener('click', async () => {
   await loadState();
   showToast('Clinic dashboard refreshed!', 'info');
 });
+
+if (sendRemindersBtn) {
+  sendRemindersBtn.addEventListener('click', async () => {
+    sendRemindersBtn.disabled = true;
+    sendRemindersBtn.querySelector('span').textContent = 'Sending…';
+    try {
+      const res = await fetch('/api/reminders/run', { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        const { checked, sent, previewOnly, date } = data;
+        if (checked === 0) {
+          showToast(`No unreminded appointments found for ${date}.`, 'info');
+        } else if (sent > 0) {
+          showToast(`Sent ${sent} reminder SMS for ${date}! (${previewOnly} preview-only)`, 'success');
+        } else if (previewOnly > 0) {
+          showToast(`${previewOnly} reminders queued in preview mode for ${date}. Add AT_USERNAME & AT_API_KEY to send real SMS.`, 'info');
+        } else {
+          showToast(`Checked ${checked} appointment(s) for ${date} — no SMS sent (check SMS config).`, 'info');
+        }
+        await loadState();
+      } else {
+        showToast(data.error || 'Could not send reminders.', 'danger');
+      }
+    } catch {
+      showToast('Network error — could not reach server.', 'danger');
+    } finally {
+      sendRemindersBtn.disabled = false;
+      sendRemindersBtn.querySelector('span').textContent = "Send Tomorrow's Reminders";
+    }
+  });
+}
 
 urgentAlertsListEl.addEventListener('click', async (e) => {
   const btn = e.target.closest('button[data-resolve-alert]');
