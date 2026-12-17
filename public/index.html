@@ -47,15 +47,6 @@
           <span id="aiModeText">Checking AI...</span>
         </span>
 
-        <span id="storageBadge" class="pill pill-sprint">
-          <svg class="icon icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
-            <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
-            <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
-          </svg>
-          <span id="storageBadgeText">Supabase Live</span>
-        </span>
-
         <button type="button" id="themeToggleBtn" class="theme-toggle-btn" title="Switch Light / Dark Mode">
           <!-- Sun Icon (shown in dark mode to switch to light) -->
           <svg id="themeIconSun" class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -76,16 +67,15 @@
           <span id="themeToggleLabel">Clinical Light</span>
         </button>
 
-        <button type="button" id="staffAuthBtn" class="theme-toggle-btn staff-auth-btn" title="Clinic Staff Login / Lock">
-          <svg id="staffIconLock" class="icon icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <button type="button" id="staffAuthBtn" class="icon-only-btn staff-auth-btn" title="Staff Login" aria-label="Staff Login">
+          <svg id="staffIconLock" class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
             <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
             <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
           </svg>
-          <svg id="staffIconUnlock" class="icon icon-xs hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <svg id="staffIconUnlock" class="icon icon-sm hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
             <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
             <path d="M7 11V7a5 5 0 0 1 9.9-1"></path>
           </svg>
-          <span id="staffAuthLabel">Staff Login</span>
         </button>
       </div>
     </header>
@@ -147,7 +137,14 @@
 
           <div class="avatar-stage">
             <div id="voiceRing" class="voice-ring">
-              <div id="avatarLetter" class="avatar-circle">G</div>
+              <div class="avatar-circle" aria-hidden="true">
+                <svg class="avatar-ai-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"></path>
+                  <path d="M19 10v1a7 7 0 0 1-14 0v-1"></path>
+                  <line x1="12" y1="18" x2="12" y2="22"></line>
+                  <path d="M19 3l.8 1.8L21.5 5.5l-1.7.7L19 8l-.8-1.8-1.7-.7 1.7-.7L19 3z" fill="currentColor" stroke="none"></path>
+                </svg>
+              </div>
             </div>
             <div id="voiceEq" class="voice-eq idle" aria-hidden="true">
               <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
@@ -193,7 +190,7 @@
           <div id="micWarning" class="notice hidden"></div>
 
           <div class="quick-prompts">
-            <p class="section-label">Quick test phrases (click to try)</p>
+            <p id="tryAskingLabel" class="section-label">Try asking Grace:</p>
             <div class="chip-row">
               <button class="chip" data-text="How much is teeth cleaning?">Teeth cleaning price?</button>
               <button class="chip" data-text="I want to book an appointment">Book appointment</button>
@@ -507,95 +504,109 @@
       </div>
     </section>
 
-    <!-- TAB 3: CLINIC SETTINGS & AI BRAIN -->
+    <!-- TAB 3: CLINIC SETTINGS & AI BRAIN (Sprint 14b: Clean 3-Section Sub-Tabs) -->
     <section id="tab-settings" class="tab-panel hidden">
-      <div class="card" style="margin-bottom: 18px;">
-        <h3 class="heading-with-icon" style="margin-bottom: 6px;">
-          <svg class="icon icon-sm text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-          </svg>
-          <span>1-Click Industry Pitch Presets (Switch Business Type Instantly)</span>
-        </h3>
-        <p class="subtitle" style="margin-bottom: 12px;">
-          Click any preset to instantly rebrand Grace, the services, and KES prices before walking into a client pitch.
-        </p>
-        <div class="chip-row">
-          <button type="button" class="btn btn-secondary btn-sm" data-preset="dental">Dental Clinic (Amani Dental)</button>
-          <button type="button" class="btn btn-secondary btn-sm" data-preset="salon">Salon &amp; Barbershop (Zuri Glow)</button>
-          <button type="button" class="btn btn-secondary btn-sm" data-preset="garage">Car Garage (Apex Auto)</button>
-          <button type="button" class="btn btn-secondary btn-sm" data-preset="airbnb">Airbnb Suites (Lavington Stays)</button>
-        </div>
-        <span id="presetSaveMsg" class="save-msg" style="display: inline-block; margin-top: 8px;"></span>
+      <div class="settings-subtabs" role="tablist" aria-label="Settings sections">
+        <button type="button" class="settings-subtab active" data-settings-section="profile">Clinic Profile &amp; Presets</button>
+        <button type="button" class="settings-subtab" data-settings-section="ai">AI Brain &amp; Services</button>
+        <button type="button" class="settings-subtab" data-settings-section="golive">Go-Live Kit</button>
       </div>
 
-      <div class="settings-grid">
+      <!-- Sub-section 1: Profile & Industry Presets -->
+      <div id="settings-sec-profile" class="settings-section">
+        <div class="card" style="margin-bottom: 18px;">
+          <h3 class="heading-with-icon" style="margin-bottom: 6px;">
+            <svg class="icon icon-sm text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+            </svg>
+            <span>1-Click Industry Pitch Presets (Switch Business Type Instantly)</span>
+          </h3>
+          <p class="subtitle" style="margin-bottom: 12px;">
+            Click any preset to instantly rebrand Grace, the services, and KES prices before walking into a client pitch.
+          </p>
+          <div class="chip-row">
+            <button type="button" class="btn btn-secondary btn-sm" data-preset="dental">Dental Clinic (Amani Dental)</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-preset="salon">Salon &amp; Barbershop (Zuri Glow)</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-preset="garage">Car Garage (Apex Auto)</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-preset="airbnb">Airbnb Suites (Lavington Stays)</button>
+          </div>
+          <span id="presetSaveMsg" class="save-msg" style="display: inline-block; margin-top: 8px;"></span>
+        </div>
+
         <section class="card">
           <h3>Clinic Profile (Customize for Any Client Pitch)</h3>
           <p class="subtitle" style="margin-bottom: 16px;">
             Edit these details and save — Grace immediately uses the updated clinic facts on her very next call.
           </p>
           <form id="clinicSettingsForm" class="settings-form">
-            <label class="field">
-              <span>Clinic Name</span>
-              <input type="text" id="setClinicName" required />
-            </label>
-            <label class="field">
-              <span>AI Receptionist Name</span>
-              <input type="text" id="setReceptionistName" required />
-            </label>
-            <label class="field">
-              <span>Location / Address</span>
-              <input type="text" id="setLocation" required />
-            </label>
-            <label class="field">
-              <span>Clinic Phone Number</span>
-              <input type="text" id="setPhone" required />
-            </label>
-            <label class="field">
-              <span>Working Hours</span>
-              <input type="text" id="setHours" required />
-            </label>
-            <label class="field">
-              <span>Accepted Insurance</span>
-              <input type="text" id="setInsurance" required />
-            </label>
+            <div class="settings-form-grid">
+              <label class="field">
+                <span>Clinic Name</span>
+                <input type="text" id="setClinicName" required />
+              </label>
+              <label class="field">
+                <span>AI Receptionist Name</span>
+                <input type="text" id="setReceptionistName" required />
+              </label>
+              <label class="field">
+                <span>Location / Address</span>
+                <input type="text" id="setLocation" required />
+              </label>
+              <label class="field">
+                <span>Clinic Phone Number</span>
+                <input type="text" id="setPhone" required />
+              </label>
+              <label class="field">
+                <span>Working Hours</span>
+                <input type="text" id="setHours" required />
+              </label>
+              <label class="field">
+                <span>Accepted Insurance</span>
+                <input type="text" id="setInsurance" required />
+              </label>
+            </div>
             <div class="form-actions">
               <button type="submit" class="btn btn-primary">Save Clinic Profile</button>
               <span id="clinicSaveMsg" class="save-msg"></span>
             </div>
           </form>
         </section>
+      </div>
 
-        <section class="card">
-          <h3>Google Gemini AI Brain Status</h3>
-          <div id="geminiStatusBox" class="booking-banner hidden" style="margin-bottom: 14px;">
-            <div class="booking-banner-head">
-              <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
-                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
-                <polyline points="22 4 12 14.01 9 11.01"></polyline>
-              </svg>
-              <span class="booking-banner-title">Gemini AI Key Loaded Automatically</span>
+      <!-- Sub-section 2: AI Brain & Editable Services -->
+      <div id="settings-sec-ai" class="settings-section hidden">
+        <div class="settings-grid">
+          <section class="card">
+            <h3>Google Gemini AI Brain Status</h3>
+            <div id="geminiStatusBox" class="booking-banner hidden" style="margin-bottom: 14px;">
+              <div class="booking-banner-head">
+                <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+                  <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                  <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                </svg>
+                <span class="booking-banner-title">Gemini AI Key Loaded Automatically</span>
+              </div>
+              <div class="booking-details">Your Gemini API key is already saved securely on the server (.env / Vercel). You do NOT need to type it again!</div>
             </div>
-            <div class="booking-details">Your Gemini API key is already saved securely on the server (.env / Vercel). You do NOT need to type it again!</div>
-          </div>
-          <p class="subtitle" style="margin-bottom: 14px;">
-            Without a server key, Grace runs in Built-in Smart Mode. You only need the box below if you want to temporarily override the key during testing.
-          </p>
-          <form id="geminiForm" class="settings-form">
-            <label class="field">
-              <span>Optional: Temporarily Override Gemini API Key</span>
-              <input type="password" id="geminiKeyInput" placeholder="Leave blank if already active above..." autocomplete="off" />
-            </label>
-            <div class="form-actions">
-              <button type="submit" class="btn btn-primary">Activate Gemini AI</button>
-              <button type="button" id="clearGeminiBtn" class="btn btn-secondary">Switch to Built-in Mode</button>
-            </div>
-            <span id="geminiSaveMsg" class="save-msg"></span>
-          </form>
+            <p class="subtitle" style="margin-bottom: 14px;">
+              Without a server key, Grace runs in Built-in Smart Mode. You only need the box below if you want to temporarily override the key during testing.
+            </p>
+            <form id="geminiForm" class="settings-form">
+              <label class="field">
+                <span>Optional: Temporarily Override Gemini API Key</span>
+                <input type="password" id="geminiKeyInput" placeholder="Leave blank if already active above..." autocomplete="off" />
+              </label>
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Activate Gemini AI</button>
+                <button type="button" id="clearGeminiBtn" class="btn btn-secondary">Switch to Built-in Mode</button>
+              </div>
+              <span id="geminiSaveMsg" class="save-msg"></span>
+            </form>
+          </section>
 
-          <div class="roadmap-box">
-            <h4>Editable Services &amp; KES Prices</h4>
-            <p class="subtitle" style="margin-bottom: 10px;">Add or remove services — Grace immediately quotes your live list.</p>
+          <section class="card">
+            <h3>Editable Services &amp; KES Prices</h3>
+            <p class="subtitle" style="margin-bottom: 12px;">Add or remove services — Grace immediately quotes your live list.</p>
             <form id="addServiceForm" class="service-add-row">
               <input type="text" id="newServiceName" placeholder="Service name (e.g. Root Canal)" required />
               <input type="text" id="newServicePrice" placeholder="KES 8,000" required />
@@ -603,75 +614,90 @@
               <button type="submit" class="btn btn-primary btn-sm">Add</button>
             </form>
             <ul id="servicesPreviewList" class="services-list"></ul>
+          </section>
+        </div>
+      </div>
+
+      <!-- Sub-section 3: Go-Live Kit (Website, WhatsApp, Vapi/Retell & Auto-SMS) -->
+      <div id="settings-sec-golive" class="settings-section hidden">
+        <section class="card">
+          <h3 class="heading-with-icon" style="margin-bottom: 6px;">
+            <svg class="icon icon-sm text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"></path>
+            </svg>
+            <span>Go-Live Kit: Website Link, WhatsApp Auto-Reply &amp; Real Phone Line (Vapi / Retell)</span>
+          </h3>
+          <p class="subtitle" style="margin-bottom: 14px;">
+            Use these 1-click copy tools to put Grace on a clinic's WhatsApp Business auto-reply today — or connect a real dial-in phone number via Vapi or Retell AI.
+          </p>
+
+          <div class="golive-grid">
+            <div class="golive-box">
+              <div class="section-label">1. Free Today — Website, Google Maps &amp; WhatsApp Bio</div>
+              <p class="call-log-summary" style="margin-bottom: 10px;">
+                Copy a ready-made WhatsApp Business Away/Greeting message or public link for patients (Staff Dashboard stays locked!).
+              </p>
+              <div class="action-row">
+                <button type="button" id="copyWhatsappReplyBtn" class="btn btn-whatsapp btn-sm">Copy WhatsApp Auto-Reply</button>
+                <button type="button" id="copyPublicLinkBtn" class="btn btn-secondary btn-sm">Copy Patient Link</button>
+              </div>
+            </div>
+
+            <div class="golive-box">
+              <div class="section-label">2. Real Phone Line — Vapi / Retell AI Webhooks</div>
+              <div class="code-line">
+                <span>Check Slots:</span>
+                <code id="webhookCheckSlotsUrl">/api/webhooks/check-slots</code>
+              </div>
+              <div class="code-line" style="margin-bottom: 10px;">
+                <span>Book Slot:</span>
+                <code id="webhookBookingUrl">/api/webhooks/phone-booking</code>
+              </div>
+              <div class="action-row">
+                <button type="button" id="copyVapiPromptBtn" class="btn btn-primary btn-sm">Copy Vapi / Retell Prompt</button>
+                <button type="button" id="copyBookingWebhookBtn" class="btn btn-secondary btn-sm">Copy Booking URL</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="golive-box" style="margin-top: 12px;">
+            <div class="section-label">3. Kenyan Call Forwarding Codes (Safaricom &amp; Airtel — Dial From Clinic Phone)</div>
+            <p class="call-log-summary">
+              Forward when unanswered: <code>*61*AI_NUMBER#</code> &nbsp;&bull;&nbsp;
+              Forward when busy: <code>*67*AI_NUMBER#</code> &nbsp;&bull;&nbsp;
+              Turn off forwarding: <code>##002#</code>
+            </p>
+          </div>
+
+          <div class="golive-box" style="margin-top: 12px;">
+            <div class="panel-header" style="margin-bottom: 8px;">
+              <div class="section-label" style="margin-bottom: 0;">4. Automatic Midnight SMS (Africa's Talking — ~KES 0.80/SMS)</div>
+              <span id="smsModeStatusPill" class="pill pill-neutral">Checking SMS...</span>
+            </div>
+            <p class="call-log-summary" style="margin-bottom: 10px;">
+              Add <code>AT_USERNAME</code> (use <code>sandbox</code> for free simulator or your live username) and <code>AT_API_KEY</code> in Vercel Environment Variables to auto-text patients even at 11:00 PM!
+            </p>
+            <form id="testSmsForm" class="text-input-row">
+              <input type="text" id="testSmsPhoneInput" placeholder="Test Kenyan phone (e.g. 0722 123 456)" required />
+              <button type="submit" class="btn btn-primary btn-sm">Send Test SMS</button>
+            </form>
           </div>
         </section>
       </div>
-
-      <!-- Sprint 10: Go-Live Kit (Website, WhatsApp Auto-Reply & Real Phone Number Webhooks) -->
-      <section class="card" style="margin-top: 18px;">
-        <h3 class="heading-with-icon" style="margin-bottom: 6px;">
-          <svg class="icon icon-sm text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"></path>
-          </svg>
-          <span>Go-Live Kit: Website Link, WhatsApp Auto-Reply &amp; Real Phone Line (Vapi / Retell)</span>
-        </h3>
-        <p class="subtitle" style="margin-bottom: 14px;">
-          Use these 1-click copy tools to put Grace on a clinic's WhatsApp Business auto-reply today — or connect a real dial-in phone number via Vapi or Retell AI.
-        </p>
-
-        <div class="golive-grid">
-          <div class="golive-box">
-            <div class="section-label">1. Free Today — Website, Google Maps &amp; WhatsApp Bio</div>
-            <p class="call-log-summary" style="margin-bottom: 10px;">
-              Copy a ready-made WhatsApp Business Away/Greeting message or public link for patients (Staff Dashboard stays locked!).
-            </p>
-            <div class="action-row">
-              <button type="button" id="copyWhatsappReplyBtn" class="btn btn-whatsapp btn-sm">Copy WhatsApp Auto-Reply</button>
-              <button type="button" id="copyPublicLinkBtn" class="btn btn-secondary btn-sm">Copy Patient Link</button>
-            </div>
-          </div>
-
-          <div class="golive-box">
-            <div class="section-label">2. Real Phone Line — Vapi / Retell AI Webhooks</div>
-            <div class="code-line">
-              <span>Check Slots:</span>
-              <code id="webhookCheckSlotsUrl">/api/webhooks/check-slots</code>
-            </div>
-            <div class="code-line" style="margin-bottom: 10px;">
-              <span>Book Slot:</span>
-              <code id="webhookBookingUrl">/api/webhooks/phone-booking</code>
-            </div>
-            <div class="action-row">
-              <button type="button" id="copyVapiPromptBtn" class="btn btn-primary btn-sm">Copy Vapi / Retell Prompt</button>
-              <button type="button" id="copyBookingWebhookBtn" class="btn btn-secondary btn-sm">Copy Booking URL</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="golive-box" style="margin-top: 12px;">
-          <div class="section-label">3. Kenyan Call Forwarding Codes (Safaricom &amp; Airtel — Dial From Clinic Phone)</div>
-          <p class="call-log-summary">
-            Forward when unanswered: <code>*61*AI_NUMBER#</code> &nbsp;&bull;&nbsp;
-            Forward when busy: <code>*67*AI_NUMBER#</code> &nbsp;&bull;&nbsp;
-            Turn off forwarding: <code>##002#</code>
-          </p>
-        </div>
-
-        <div class="golive-box" style="margin-top: 12px;">
-          <div class="panel-header" style="margin-bottom: 8px;">
-            <div class="section-label" style="margin-bottom: 0;">4. Automatic Midnight SMS (Africa's Talking — ~KES 0.80/SMS)</div>
-            <span id="smsModeStatusPill" class="pill pill-neutral">Checking SMS...</span>
-          </div>
-          <p class="call-log-summary" style="margin-bottom: 10px;">
-            Add <code>AT_USERNAME</code> (use <code>sandbox</code> for free simulator or your live username) and <code>AT_API_KEY</code> in Vercel Environment Variables to auto-text patients even at 11:00 PM!
-          </p>
-          <form id="testSmsForm" class="text-input-row">
-            <input type="text" id="testSmsPhoneInput" placeholder="Test Kenyan phone (e.g. 0722 123 456)" required />
-            <button type="submit" class="btn btn-primary btn-sm">Send Test SMS</button>
-          </form>
-        </div>
-      </section>
     </section>
+
+    <!-- Quiet Footer with Demoted Storage Badge -->
+    <footer class="app-footer">
+      <span class="footer-note">24/7 AI Voice Receptionist &bull; Staff Dashboard Protected</span>
+      <span id="storageBadge" class="footer-badge">
+        <svg class="icon icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+          <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+          <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+        </svg>
+        <span id="storageBadgeText">Supabase Live</span>
+      </span>
+    </footer>
   </div>
 
   <!-- Sprint 9: Clinic Staff Login Modal -->

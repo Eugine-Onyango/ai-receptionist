@@ -4,7 +4,7 @@
 - **Git Branch:** `main` (`https://github.com/Eugine-Onyango/ai-receptionist`)
 - **Live Production URL:** `https://ai-receptionist-phi-bay.vercel.app` (Public `200 OK` Patient Call View; Staff Dashboard & private APIs locked `401 Unauthorized` behind `STAFF_PASSWORD`).
 - **Database:** Supabase Postgres (`eu-central-1`, tables: `clinic_profiles`, `appointments`, `call_logs`, `urgent_alerts` with RLS + partial unique slot index; `appointments.reminder_sent` boolean column added).
-- **Stage:** Sprints 0–14a complete. Ready for live demos, multi-IDE code review, and pitching local clinics.
+- **Stage:** Sprints 0–14b complete. Ready for live demos, multi-IDE code review, and pitching local clinics.
 
 ## What's Done
 - **Sprints 0–6:** Express backend, single-source clinic profile, appointment diary with double-booking guard, browser voice call screen, clinic dashboard, white-label settings, and Vapi/Retell webhook stub.
@@ -25,10 +25,14 @@
   - `server.js`: Added input validation on public `POST /api/calls` — max 50 transcript messages, each capped at 500 chars, summary capped at 400 chars, all string fields sanitised before hitting the DB.
   - `ai-brain.js`: Tightened the built-in receptionist time regex — now requires explicit `am`/`pm`, a `:mm` component, or `at <hour>` phrasing, so bare numbers ("2 fillings", "45 minutes") are never mistaken for appointment times. `parseTime()` updated to handle new multi-group match.
 
+- **Sprint 14b (Remaining UI Polish — Settings Sub-Tabs, Clean Header, AI Avatar & Friendly Labels):**
+  - `public/index.html` + `public/styles.css` + `public/app.js`: Split the long Clinic Settings tab into 3 clean sub-tabs (`Clinic Profile & Presets` / `AI Brain & Services` / `Go-Live Kit`) with a 2-column profile form grid.
+  - Turned `Staff Login / Lock Desk` into a clean icon-only lock button with dynamic tooltip/aria-label, and demoted the `Supabase Live` storage badge into a quiet `.app-footer`.
+  - Replaced the plain letter avatar circle (`G`) with a crisp vector AI microphone + sparkle emblem (`.avatar-ai-icon`) and renamed `"Quick test phrases"` to dynamic `"Try asking Grace:"` (updates automatically per industry preset).
+  - Verified Reminders (`btn-primary`) vs Refresh (`btn-ghost`) hierarchy.
+
 ## Next Steps
 - **Before onboarding Client #1 (deferred until a real clinic signs up):**
-  1. Rotate/update `STAFF_PASSWORD` and `GEMINI_API_KEY` in Vercel Environment Variables (and optionally add `AT_USERNAME`, `AT_API_KEY`, `WEBHOOK_SECRET`, and `CRON_SECRET`).
+  1. Rotate/update `STAFF_PASSWORD` and `GEMINI_API_KEY` in Vercel Environment Variables (and optionally add `AT_USERNAME`, `AT_API_KEY`, and `WEBHOOK_SECRET`).
   2. Switch `db.js` to use a server-only Supabase Secret Key and lock down public `anon` reads on `appointments`, `call_logs`, and `urgent_alerts` in Supabase RLS for strict medical privacy.
-- **Sprint 14b (optional next):** Settings tab accordion / section tabs so the long single-column scroll is broken into Profile / AI & Services / Go-Live Kit sections.
-- **Sprint 14c (optional):** Supabase RLS lockdown + security badge in dashboard footer.
-- **Optional:** Collect review feedback from other AI IDEs, demo to local clinics, and draft a LinkedIn showcase post.
+- **Optional:** Demo to local clinics and draft a LinkedIn showcase post.

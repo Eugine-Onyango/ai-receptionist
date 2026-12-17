@@ -12,8 +12,10 @@ const themeToggleLabel = document.getElementById('themeToggleLabel');
 const staffAuthBtn = document.getElementById('staffAuthBtn');
 const staffIconLock = document.getElementById('staffIconLock');
 const staffIconUnlock = document.getElementById('staffIconUnlock');
-const staffAuthLabel = document.getElementById('staffAuthLabel');
 const publicModePillEl = document.getElementById('publicModePill');
+const tryAskingLabelEl = document.getElementById('tryAskingLabel');
+const settingsSubtabBtns = document.querySelectorAll('.settings-subtab');
+const settingsSections = document.querySelectorAll('.settings-section');
 const staffOnlyTabs = document.querySelectorAll('.staff-only');
 const staffLoginModal = document.getElementById('staffLoginModal');
 const staffLoginForm = document.getElementById('staffLoginForm');
@@ -32,7 +34,6 @@ const testAudioBtn = document.getElementById('testAudioBtn');
 const callTimerEl = document.getElementById('callTimer');
 const voiceRingEl = document.getElementById('voiceRing');
 const voiceEqEl = document.getElementById('voiceEq');
-const avatarLetterEl = document.getElementById('avatarLetter');
 const receptionistTitleEl = document.getElementById('receptionistTitle');
 const voiceHintEl = document.getElementById('voiceHint');
 const callToggleBtn = document.getElementById('callToggleBtn');
@@ -279,6 +280,18 @@ tabButtons.forEach((btn) => {
   });
 });
 
+// --- Sprint 14b: Settings 3-Section Sub-Tabs ---
+settingsSubtabBtns.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const sec = btn.getAttribute('data-settings-section');
+    settingsSubtabBtns.forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    settingsSections.forEach((panel) => panel.classList.add('hidden'));
+    const targetPanel = document.getElementById(`settings-sec-${sec}`);
+    if (targetPanel) targetPanel.classList.remove('hidden');
+  });
+});
+
 // --- Sprint 9: Staff Lock / Login Modal ---
 function setStaffUiState(unlocked) {
   isStaffAuthenticated = Boolean(unlocked);
@@ -295,14 +308,16 @@ function setStaffUiState(unlocked) {
   if (staffAuthBtn) {
     if (isStaffAuthenticated) {
       staffAuthBtn.classList.add('unlocked');
+      staffAuthBtn.title = 'Lock Staff Desk';
+      staffAuthBtn.setAttribute('aria-label', 'Lock Staff Desk');
       if (staffIconLock) staffIconLock.classList.add('hidden');
       if (staffIconUnlock) staffIconUnlock.classList.remove('hidden');
-      if (staffAuthLabel) staffAuthLabel.textContent = 'Lock Desk';
     } else {
       staffAuthBtn.classList.remove('unlocked');
+      staffAuthBtn.title = 'Staff Login';
+      staffAuthBtn.setAttribute('aria-label', 'Staff Login');
       if (staffIconLock) staffIconLock.classList.remove('hidden');
       if (staffIconUnlock) staffIconUnlock.classList.add('hidden');
-      if (staffAuthLabel) staffAuthLabel.textContent = 'Staff Login';
     }
   }
 
@@ -391,10 +406,13 @@ async function loadState() {
       .join('')
       .toUpperCase();
     brandBadgeEl.textContent = initials || 'AD';
-    avatarLetterEl.textContent = (clinic.receptionistName || 'G')[0].toUpperCase();
-    receptionistTitleEl.textContent = `${clinic.receptionistName} — AI Receptionist`;
+    const rName = clinic.receptionistName || 'Grace';
+    receptionistTitleEl.textContent = `${rName} — AI Receptionist`;
+    if (tryAskingLabelEl) {
+      tryAskingLabelEl.textContent = `Try asking ${rName}:`;
+    }
     if (!callActive) {
-      callStatusTextEl.textContent = `Ready to call ${clinic.receptionistName}`;
+      callStatusTextEl.textContent = `Ready to call ${rName}`;
     }
 
     if (pub.aiMode === 'gemini') {
