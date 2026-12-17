@@ -166,13 +166,22 @@ async function runBuiltInReceptionist(sessionId, userMessage, clinic) {
   const state = builtInSessions.get(sessionId);
 
   const phoneMatch = msg.match(/(?:\+?254|0)\s*[17]\d{2}[\s-]?\d{3}[\s-]?\d{3}|\b\d{9,12}\b/);
-  const timeMatch = msg.match(/\b(9|10|11|12|1|2|3|4|5)(?::(\d{2}))?\s*(am|pm)?\b/i);
+  // Time match: require explicit am/pm, a :mm component, or "at <hour>" to avoid
+  // matching bare numbers like "2 fillings" or "45 minutes" as appointment times.
+  const timeMatch = msg.match(
+    /\bat\s+(1[0-2]|[1-9])(?::(\d{2}))?\s*(am|pm)\b|\b(1[0-2]|[1-9]):(\d{2})\s*(am|pm)?\b|\b(1[0-2]|[1-9])\s*(am|pm)\b/i
+  );
 
   const parseTime = () => {
     if (!timeMatch) return null;
-    const hour = parseInt(timeMatch[1], 10);
-    const mins = timeMatch[2] || '00';
-    const period = timeMatch[3] ? timeMatch[3].toUpperCase() : hour >= 8 && hour <= 11 ? 'AM' : 'PM';
+    // Groups vary by which alternative matched; find the first defined hour group.
+    // Alt 1 (at H am/pm):   groups[1]=hour, groups[2]=mins?, groups[3]=period
+    // Alt 2 (H:MM am/pm?):  groups[4]=hour, groups[5]=mins,  groups[6]=period?
+    // Alt 3 (H am/pm):      groups[7]=hour, groups[8]=period
+    const hour = parseInt(timeMatch[1] || timeMatch[4] || timeMatch[7], 10);
+    const mins = timeMatch[2] || timeMatch[5] || '00';
+    const rawPeriod = (timeMatch[3] || timeMatch[6] || timeMatch[8] || '').toUpperCase();
+    const period = rawPeriod || (hour >= 8 && hour <= 11 ? 'AM' : 'PM');
     return `${hour.toString().padStart(2, '0')}:${mins} ${period}`;
   };
 

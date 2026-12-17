@@ -1,7 +1,12 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const crypto = require('crypto');
 const defaultClinicProfile = require('./clinic-profile');
+
+function generateId(prefix) {
+  return `${prefix}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+}
 
 const IS_VERCEL = Boolean(process.env.VERCEL);
 const DATA_DIR = IS_VERCEL ? os.tmpdir() : path.join(__dirname, 'data');
@@ -194,7 +199,7 @@ async function getAvailableSlots(dateStr) {
 async function createAppointment(input) {
   const date = input.date || getDateOffset(1);
   const time = (input.time || '10:00 AM').trim();
-  const id = `APT-${1010 + Math.floor(Math.random() * 8900)}`;
+  const id = generateId('APT');
 
   if (getSupabaseConfig()) {
     try {
@@ -377,7 +382,7 @@ async function cancelAppointmentByCaller(idOrQuery, reason = '') {
 }
 
 async function createUrgentAlert(input) {
-  const id = `URG-${101 + Math.floor(Math.random() * 890)}`;
+  const id = generateId('URG');
   const callerName = (input.callerName || '').trim() || 'Emergency Caller';
   const phone = (input.phone || '').trim() || 'Not provided yet';
   const symptom = (input.symptom || '').trim() || 'Dental emergency reported on call';
@@ -434,7 +439,7 @@ async function deleteUrgentAlert(id) {
 }
 
 async function saveCallLog(log) {
-  const id = `CALL-${501 + Math.floor(Math.random() * 4900)}`;
+  const id = generateId('CALL');
   const callerName = log.callerName || 'Unknown Caller';
   const callerPhone = log.callerPhone || 'Browser Call';
   const outcome = log.outcome || 'General Inquiry';

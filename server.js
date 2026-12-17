@@ -211,7 +211,28 @@ app.post('/api/chat/reset', (req, res) => {
 });
 
 app.post('/api/calls', wrap(async (req, res) => {
-  const log = await saveCallLog(req.body || {});
+  const raw = req.body || {};
+
+  // Validate and sanitise transcript: max 50 messages, each capped at 500 chars
+  let transcript = Array.isArray(raw.transcript) ? raw.transcript : [];
+  if (transcript.length > 50) {
+    return res.status(400).json({ error: 'transcript must not exceed 50 messages.' });
+  }
+  transcript = transcript.map((entry) => {
+    if (typeof entry !== 'object' || entry === null) return null;
+    const role = String(entry.role || '').slice(0, 20);
+    const text = String(entry.text || '').slice(0, 500);
+    return { role, text };
+  }).filter(Boolean);
+
+  // Cap summary and other string fields
+  const summary = String(raw.summary || '').slice(0, 400);
+  const callerName = String(raw.callerName || '').slice(0, 100);
+  const callerPhone = String(raw.callerPhone || '').slice(0, 30);
+  const outcome = String(raw.outcome || '').slice(0, 100);
+  const durationSeconds = Number(raw.durationSeconds) || 0;
+
+  const log = await saveCallLog({ callerName, callerPhone, outcome, durationSeconds, summary, transcript });
   res.status(201).json({ ok: true, id: log.id });
 }));
 
