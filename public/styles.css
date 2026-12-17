@@ -1625,3 +1625,105 @@ h1, h2, h3, h4 {
 }
 
 .hidden { display: none !important; }
+
+/* ==========================================================================
+   Sprint 14a: Appointments Table — Overflow Action Menu
+   ========================================================================== */
+
+/* Wrapper that positions the dropdown relative to the ••• button */
+.apt-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  position: relative;
+}
+
+/* The ••• trigger button */
+.apt-menu-btn {
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  border-radius: 8px;
+  width: 30px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  font-size: 1rem;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+  flex-shrink: 0;
+  font-family: inherit;
+}
+
+.apt-menu-btn:hover {
+  background: var(--surface-hover);
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+/* The dropdown panel — hidden by default, shown when .open */
+.apt-menu-dropdown {
+  display: none;
+  position: absolute;
+  top: calc(100% + 5px);
+  right: 0;
+  min-width: 148px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.32);
+  z-index: 400;
+  padding: 5px;
+  flex-direction: column;
+  gap: 2px;
+  animation: toastSlideIn 0.15s ease-out;
+}
+
+.apt-menu-dropdown.open {
+  display: flex;
+}
+
+/* Individual items inside the dropdown */
+.apt-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  background: transparent;
+  border: none;
+  border-radius: 7px;
+  padding: 8px 10px;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  text-align: left;
+  text-decoration: none;
+  transition: background-color 0.12s ease, color 0.12s ease;
+  white-space: nowrap;
+}
+
+.apt-menu-item:hover {
+  background: var(--surface-soft);
+  color: var(--text);
+}
+
+.apt-menu-item-danger {
+  color: var(--danger-text);
+}
+
+.apt-menu-item-danger:hover {
+  background: var(--danger-soft);
+  color: var(--danger-text);
+}
+
+/* Thin divider between groups */
+.apt-menu-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 3px 4px;
+}
+

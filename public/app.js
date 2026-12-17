@@ -621,6 +621,14 @@ function renderAppointmentsTable() {
     const reminderCell = apt.reminderSent
       ? `<span class="status-badge status-Completed" title="24-hour reminder SMS sent">Reminded</span>`
       : `<span class="cell-sub" title="Reminder not yet sent">&mdash;</span>`;
+
+    // Primary inline actions: status-advance + WA (always useful)
+    // Secondary overflow items: .ics, Cancel, Delete
+    const doneBtn = apt.status !== 'Completed'
+      ? `<button class="btn btn-secondary btn-xs" data-act="Completed" data-id="${escapeHtml(apt.id)}" title="Mark as completed">Done</button>`
+      : '';
+    const waHref = escapeHtml(buildWhatsAppLink(apt.phone, buildConfirmMsg(apt)));
+
     tr.innerHTML = `
       <td>
         <div class="cell-main">${escapeHtml(apt.patientName)}</div>
@@ -637,12 +645,31 @@ function renderAppointmentsTable() {
       <td><span class="status-badge status-${escapeHtml(apt.status)}">${escapeHtml(apt.status)}</span></td>
       <td>${reminderCell}</td>
       <td>
-        <div class="action-row">
-          ${apt.status !== 'Completed' ? `<button class="btn btn-secondary btn-xs" data-act="Completed" data-id="${escapeHtml(apt.id)}">Done</button>` : ''}
-          ${apt.status !== 'Cancelled' ? `<button class="btn btn-ghost btn-xs" data-act="Cancelled" data-id="${escapeHtml(apt.id)}">Cancel</button>` : ''}
-          <a class="btn btn-whatsapp btn-xs" href="${escapeHtml(buildWhatsAppLink(apt.phone, buildConfirmMsg(apt)))}" target="_blank" rel="noopener">WA</a>
-          <button class="btn btn-secondary btn-xs" data-act="Calendar" data-id="${escapeHtml(apt.id)}">.ics</button>
-          <button class="btn btn-danger btn-xs" data-act="Delete" data-id="${escapeHtml(apt.id)}">Del</button>
+        <div class="apt-actions">
+          ${doneBtn}
+          <a class="btn btn-whatsapp btn-xs" href="${waHref}" target="_blank" rel="noopener" title="Send WhatsApp confirmation">
+            <svg class="icon icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
+            <span>WA</span>
+          </a>
+          <div class="apt-actions" style="position:relative;">
+            <button class="apt-menu-btn" data-menu-id="${escapeHtml(apt.id)}" title="More actions" aria-haspopup="true" aria-expanded="false">&bull;&bull;&bull;</button>
+            <div class="apt-menu-dropdown" id="apt-menu-${escapeHtml(apt.id)}">
+              <button class="apt-menu-item" data-act="Calendar" data-id="${escapeHtml(apt.id)}">
+                <svg class="icon icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                Download .ics
+              </button>
+              ${apt.status !== 'Cancelled' ? `
+              <div class="apt-menu-divider"></div>
+              <button class="apt-menu-item apt-menu-item-danger" data-act="Cancelled" data-id="${escapeHtml(apt.id)}">
+                <svg class="icon icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
+                Cancel
+              </button>` : ''}
+              <button class="apt-menu-item apt-menu-item-danger" data-act="Delete" data-id="${escapeHtml(apt.id)}">
+                <svg class="icon icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg>
+                Delete
+              </button>
+            </div>
+          </div>
         </div>
       </td>
     `;
@@ -831,10 +858,45 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
-// --- Appointment Table Actions ---
+// --- Appointments Table Actions & Overflow Menu ---
+
+// Close all open dropdown menus
+function closeAllAptMenus() {
+  document.querySelectorAll('.apt-menu-dropdown.open').forEach((d) => {
+    d.classList.remove('open');
+    const btn = document.querySelector(`[data-menu-id="${d.id.replace('apt-menu-', '')}"]`);
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+  });
+}
+
+// Close menus when clicking outside any apt-actions area
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.apt-actions')) {
+    closeAllAptMenus();
+  }
+});
+
 appointmentsTableBodyEl.addEventListener('click', async (e) => {
-  const btn = e.target.closest('button[data-act]');
+  // ••• toggle
+  const menuBtn = e.target.closest('.apt-menu-btn');
+  if (menuBtn) {
+    e.stopPropagation();
+    const id = menuBtn.getAttribute('data-menu-id');
+    const dropdown = document.getElementById(`apt-menu-${id}`);
+    if (!dropdown) return;
+    const isOpen = dropdown.classList.contains('open');
+    closeAllAptMenus();
+    if (!isOpen) {
+      dropdown.classList.add('open');
+      menuBtn.setAttribute('aria-expanded', 'true');
+    }
+    return;
+  }
+
+  const btn = e.target.closest('button[data-act], a[data-act]');
   if (!btn) return;
+  closeAllAptMenus();
+
   const id = btn.getAttribute('data-id');
   const act = btn.getAttribute('data-act');
 
