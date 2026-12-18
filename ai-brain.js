@@ -34,7 +34,7 @@ function buildSmsPreview(clinic, appointment, kind = 'confirmed') {
   );
 }
 
-async function buildSystemPrompt(clinic, appointments) {
+async function buildSystemPrompt(clinic) {
   const today = getDateOffset(0);
   const tomorrow = getDateOffset(1);
   const [todayArr, tomorrowArr] = await Promise.all([
@@ -46,12 +46,6 @@ async function buildSystemPrompt(clinic, appointments) {
   const serviceList = clinic.services
     .map((s) => `- ${s.name}: ${s.price} (${s.duration})`)
     .join('\n');
-
-  const activeBookings = (appointments || [])
-    .filter((a) => a.status === 'Confirmed')
-    .slice(0, 15)
-    .map((a) => `- ${a.id} | ${a.patientName} | ${a.phone} | ${a.service} | ${a.date} at ${a.time}`)
-    .join('\n') || 'None';
 
   return `You are ${clinic.receptionistName}, the warm, polite, and efficient AI voice receptionist for ${clinic.name}.
 Keep replies short (1-3 sentences) so they sound natural when spoken aloud on a phone call. You understand English, Swahili, and Kenyan Sheng smoothly.
@@ -70,14 +64,11 @@ LIVE OPEN SLOTS:
 - Today (${today}): ${todaySlots}
 - Tomorrow (${tomorrow}): ${tomorrowSlots}
 
-ACTIVE BOOKED APPOINTMENTS (Use these to recognize returning callers who want to reschedule or cancel):
-${activeBookings}
-
 YOUR CAPABILITIES & RULES:
 1. CLINIC FAQs: Answer questions accurately from the facts above.
 2. NEW BOOKING: Collect service, date (${today} or ${tomorrow}), open time slot, patient full name, and phone number (1-2 questions at a time). Once all 5 are ready, return "booking".
-3. RESCHEDULE BY VOICE: If an existing patient asks to move/reschedule their appointment, match them against ACTIVE BOOKED APPOINTMENTS by name, phone, or ID. Check that their requested new date/time is in LIVE OPEN SLOTS. Once confirmed, return "reschedule".
-4. CANCEL BY VOICE: If an existing patient asks to cancel their appointment, match them against ACTIVE BOOKED APPOINTMENTS and return "cancel".
+3. RESCHEDULE BY VOICE: Never identify an appointment by name alone. Ask the caller for their full name and either the exact Appointment ID or the phone number on the booking. Do not return "reschedule" until they provide one of those verification details. Check that their requested new date/time is in LIVE OPEN SLOTS.
+4. CANCEL BY VOICE: Never identify an appointment by name alone. Ask the caller for their full name and either the exact Appointment ID or the phone number on the booking. Do not return "cancel" until they provide one of those verification details.
 5. EMERGENCY TRIAGE (CRITICAL): If a caller reports bleeding, a broken or knocked-out tooth, facial swelling, trauma, or unbearable/severe pain:
    - Stay calm, show warm empathy, and reassure them that you are alerting the dentist on duty immediately for an urgent callback/walk-in.
    - Immediately include "urgentAlert" in your JSON output (even if you don't have their phone yet — ask for their name and phone number so the doctor can call back right away).
@@ -93,12 +84,12 @@ OUTPUT FORMAT (Respond ONLY with valid JSON, no markdown fences):
 
 Field shapes when non-null:
 - "booking": { "patientName": "Full Name", "phone": "Phone", "service": "Service Name", "date": "YYYY-MM-DD", "time": "10:00 AM", "notes": "Short note" }
-- "reschedule": { "appointmentId": "APT-1001", "patientName": "Full Name", "newDate": "YYYY-MM-DD", "newTime": "03:00 PM" }
-- "cancel": { "appointmentId": "APT-1001", "patientName": "Full Name", "reason": "Short reason" }
+- "reschedule": { "appointmentId": "APT-1001", "patientName": "Full Name", "phone": "Phone", "newDate": "YYYY-MM-DD", "newTime": "03:00 PM" }
+- "cancel": { "appointmentId": "APT-1001", "patientName": "Full Name", "phone": "Phone", "reason": "Short reason" }
 - "urgentAlert": { "callerName": "Name or Emergency Caller", "phone": "Phone or Not provided yet", "symptom": "Short clinical summary of emergency" }`;
 }
 
-async function askGemini(apiKey, history, userMessage, clinic, appointments) {
+async function askGemini(apiKey, history, userMessage, clinic) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`;
 
   // Build clean alternating user/model turns (Gemini requires starting with 'user' and no duplicate trailing user turn)
@@ -129,7 +120,7 @@ async function askGemini(apiKey, history, userMessage, clinic, appointments) {
     }
   }
 
-  const systemPrompt = await buildSystemPrompt(clinic, appointments);
+  const systemPrompt = await buildSystemPrompt(clinic);
 
   const response = await fetch(url, {
     method: 'POST',
@@ -166,6 +157,7 @@ async function runBuiltInReceptionist(sessionId, userMessage, clinic) {
   const state = builtInSessions.get(sessionId);
 
   const phoneMatch = msg.match(/(?:\+?254|0)\s*[17]\d{2}[\s-]?\d{3}[\s-]?\d{3}|\b\d{9,12}\b/);
+  const appointmentIdMatch = msg.match(/\bAPT-[A-Z0-9]+\b/i);
   // Time match: require explicit am/pm, a :mm component, or "at <hour>" to avoid
   // matching bare numbers like "2 fillings" or "45 minutes" as appointment times.
   const timeMatch = msg.match(
@@ -202,7 +194,10 @@ async function runBuiltInReceptionist(sessionId, userMessage, clinic) {
 
   // 2. Reschedule Existing Appointment
   if (/\b(reschedule|move my|change my|postpone|shift my)\b/i.test(lower)) {
-    const existing = await findAppointmentByCaller(msg);
+    const existing = await findAppointmentByCaller({
+      appointmentId: appointmentIdMatch?.[0],
+      phone: phoneMatch?.[0]
+    });
     if (existing) {
       const newDate = /\b(tomorrow|kesho)\b/i.test(lower) ? getDateOffset(1) : existing.date;
       const openSlots = await getAvailableSlots(newDate);
@@ -213,6 +208,7 @@ async function runBuiltInReceptionist(sessionId, userMessage, clinic) {
         reschedule: {
           appointmentId: existing.id,
           patientName: existing.patientName,
+          phone: phoneMatch?.[0] || '',
           newDate,
           newTime
         },
@@ -221,7 +217,7 @@ async function runBuiltInReceptionist(sessionId, userMessage, clinic) {
       };
     }
     return {
-      reply: 'I would be happy to reschedule your appointment! Please tell me your full name (or appointment ID) and the new time you prefer.',
+      reply: 'I would be happy to reschedule your appointment! Please tell me your full name and either the exact Appointment ID or the phone number on the booking, plus your preferred new time.',
       booking: null,
       reschedule: null,
       cancel: null,
@@ -231,7 +227,10 @@ async function runBuiltInReceptionist(sessionId, userMessage, clinic) {
 
   // 3. Cancel Existing Appointment
   if (/\b(cancel my|cancel appointment|won't make it|cannot make it)\b/i.test(lower)) {
-    const existing = await findAppointmentByCaller(msg);
+    const existing = await findAppointmentByCaller({
+      appointmentId: appointmentIdMatch?.[0],
+      phone: phoneMatch?.[0]
+    });
     if (existing) {
       return {
         reply: `No problem, ${existing.patientName}. I have cancelled your ${existing.service} on ${existing.date} at ${existing.time}. Feel free to call us anytime to rebook.`,
@@ -240,13 +239,14 @@ async function runBuiltInReceptionist(sessionId, userMessage, clinic) {
         cancel: {
           appointmentId: existing.id,
           patientName: existing.patientName,
+          phone: phoneMatch?.[0] || '',
           reason: 'Caller requested cancellation'
         },
         urgentAlert: null
       };
     }
     return {
-      reply: 'I can help cancel your appointment. Could you share the name or phone number used for the booking?',
+      reply: 'I can help cancel your appointment. Please share your full name and either the exact Appointment ID or the phone number on the booking.',
       booking: null,
       reschedule: null,
       cancel: null,
@@ -409,14 +409,14 @@ async function runBuiltInReceptionist(sessionId, userMessage, clinic) {
 }
 
 async function handleCallerMessage({ sessionId, message, history = [], apiKey }) {
-  const { clinic, appointments } = await getDb();
+  const { clinic } = await getDb();
   let result;
   let mode = 'built-in';
   let warning = null;
 
   if (apiKey && apiKey.trim()) {
     try {
-      result = await askGemini(apiKey.trim(), history, message, clinic, appointments);
+      result = await askGemini(apiKey.trim(), history, message, clinic);
       mode = 'gemini';
     } catch (err) {
       warning = `Gemini fallback used: ${err.message}`;
@@ -446,21 +446,31 @@ async function handleCallerMessage({ sessionId, message, history = [], apiKey })
 
   // Handle Voice Reschedule
   if (result.reschedule && (result.reschedule.appointmentId || result.reschedule.patientName)) {
-    const key = result.reschedule.appointmentId || result.reschedule.patientName;
-    const moved = await rescheduleAppointment(key, result.reschedule.newDate, result.reschedule.newTime);
+    const identity = {
+      appointmentId: result.reschedule.appointmentId,
+      patientName: result.reschedule.patientName,
+      phone: result.reschedule.phone
+    };
+    const moved = await rescheduleAppointment(identity, result.reschedule.newDate, result.reschedule.newTime);
     if (moved.appointment) {
       appointment = moved.appointment;
       actionType = 'rescheduled';
       smsPreview = buildSmsPreview(clinic, appointment, 'rescheduled');
     } else if (moved.error) {
-      result.reply = `${moved.error} Please tell me another open time.`;
+      result.reply = moved.error.includes('could not verify')
+        ? moved.error
+        : `${moved.error} Please tell me another open time.`;
     }
   }
 
   // Handle Voice Cancel
   if (result.cancel && (result.cancel.appointmentId || result.cancel.patientName)) {
-    const key = result.cancel.appointmentId || result.cancel.patientName;
-    const cancelled = await cancelAppointmentByCaller(key, result.cancel.reason || '');
+    const identity = {
+      appointmentId: result.cancel.appointmentId,
+      patientName: result.cancel.patientName,
+      phone: result.cancel.phone
+    };
+    const cancelled = await cancelAppointmentByCaller(identity, result.cancel.reason || '');
     if (cancelled.appointment) {
       appointment = cancelled.appointment;
       actionType = 'cancelled';

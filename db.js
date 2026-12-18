@@ -289,34 +289,40 @@ async function deleteAppointment(id) {
   return true;
 }
 
-async function findAppointmentByCaller(query) {
-  const db = await getDb();
-  const q = String(query || '').trim().toLowerCase();
-  if (!q) return null;
-  const digits = q.replace(/\D/g, '');
-  return (
-    db.appointments.find((a) => {
-      if (a.status === 'Cancelled' || a.status === 'Completed') return false;
-      if (a.id.toLowerCase() === q) return true;
-      if (a.patientName.toLowerCase().includes(q) || q.includes(a.patientName.toLowerCase().split(' ')[0])) {
-        return true;
-      }
-      if (digits.length >= 6 && a.phone.replace(/\D/g, '').includes(digits.slice(-6))) {
-        return true;
-      }
-      return false;
-    }) || null
+function findActiveAppointment(appointments, identity) {
+  const isLegacyId = typeof identity === 'string';
+  const appointmentId = (isLegacyId ? identity : identity?.appointmentId || '').trim().toUpperCase();
+  const phoneDigits = isLegacyId ? '' : String(identity?.phone || '').replace(/\D/g, '');
+  const phoneSuffix = phoneDigits.length >= 6 ? phoneDigits.slice(-6) : '';
+  const hasAppointmentId = /^APT-[A-Z0-9]+$/.test(appointmentId);
+
+  if (hasAppointmentId) {
+    const appointment = appointments.find(
+      (a) => a.status !== 'Cancelled' && a.status !== 'Completed' &&
+        String(a.id || '').toUpperCase() === appointmentId
+    );
+    if (appointment) return appointment;
+  }
+
+  if (!phoneSuffix) return null;
+  const matches = appointments.filter(
+    (a) => a.status !== 'Cancelled' && a.status !== 'Completed' &&
+      String(a.phone || '').replace(/\D/g, '').endsWith(phoneSuffix)
   );
+  return matches.length === 1 ? matches[0] : null;
 }
 
-async function rescheduleAppointment(idOrQuery, newDate, newTime) {
+async function findAppointmentByCaller(identity) {
   const db = await getDb();
-  const target =
-    db.appointments.find((a) => a.id === idOrQuery) ||
-    (await findAppointmentByCaller(idOrQuery));
+  return findActiveAppointment(db.appointments, identity);
+}
+
+async function rescheduleAppointment(identity, newDate, newTime) {
+  const db = await getDb();
+  const target = findActiveAppointment(db.appointments, identity);
 
   if (!target) {
-    return { error: 'I could not find an active appointment under that name or ID.' };
+    return { error: 'I could not verify that appointment. Please provide the exact Appointment ID or the phone number on the booking.' };
   }
 
   const finalDate = newDate || target.date;
@@ -357,14 +363,12 @@ async function rescheduleAppointment(idOrQuery, newDate, newTime) {
   return { appointment: realTarget };
 }
 
-async function cancelAppointmentByCaller(idOrQuery, reason = '') {
+async function cancelAppointmentByCaller(identity, reason = '') {
   const db = await getDb();
-  const target =
-    db.appointments.find((a) => a.id === idOrQuery) ||
-    (await findAppointmentByCaller(idOrQuery));
+  const target = findActiveAppointment(db.appointments, identity);
 
   if (!target) {
-    return { error: 'I could not find an active appointment to cancel under that name or ID.' };
+    return { error: 'I could not verify that appointment. Please provide the exact Appointment ID or the phone number on the booking.' };
   }
 
   const notes = reason ? `Cancelled via AI Voice Call: ${reason}` : target.notes;

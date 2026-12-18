@@ -4,7 +4,7 @@
 - **Git Branch:** `main` (`https://github.com/Eugine-Onyango/ai-receptionist`)
 - **Live Production URL:** `https://ai-receptionist-phi-bay.vercel.app` (Public `200 OK` Patient Call View; Staff Dashboard & private APIs locked `401 Unauthorized` behind `STAFF_PASSWORD`).
 - **Database:** Supabase Postgres (`eu-central-1`, tables: `clinic_profiles`, `appointments`, `call_logs`, `urgent_alerts` with RLS + partial unique slot index; `appointments.reminder_sent` boolean column added).
-- **Stage:** Sprints 0–14b complete. Ready for live demos, multi-IDE code review, and pitching local clinics.
+- **Stage:** Sprints 0–15 complete. Sprint 15 patient privacy and appointment identity checks are implemented and locally verified.
 
 ## What's Done
 - **Sprints 0–6:** Express backend, single-source clinic profile, appointment diary with double-booking guard, browser voice call screen, clinic dashboard, white-label settings, and Vapi/Retell webhook stub.
@@ -30,9 +30,16 @@
   - Turned `Staff Login / Lock Desk` into a clean icon-only lock button with dynamic tooltip/aria-label, and demoted the `Supabase Live` storage badge into a quiet `.app-footer`.
   - Replaced the plain letter avatar circle (`G`) with a crisp vector AI microphone + sparkle emblem (`.avatar-ai-icon`) and renamed `"Quick test phrases"` to dynamic `"Try asking Grace:"` (updates automatically per industry preset).
   - Verified Reminders (`btn-primary`) vs Refresh (`btn-ghost`) hierarchy.
+- **Sprint 15 (Patient Privacy & Anti-Spoofing):**
+  - Removed the active appointments list from Gemini's system prompt so other patients' names and phone numbers are not included in AI context.
+  - Updated AI and built-in receptionist instructions to require an exact Appointment ID or the phone number on the booking before rescheduling or cancelling.
+  - `db.js`: Appointment lookup now accepts exact active appointment IDs or an unambiguous match on the last six or more phone digits; names alone cannot authorize an action. String appointment IDs remain supported.
+  - Updated the Reschedule demo chip with Mercy Wambui's `APT-1001` ID.
+  - Verified locally that name-only requests are rejected, ID and phone requests work, Gemini context contains no fixture patient PII, and required JavaScript syntax checks pass.
 
 ## Next Steps
 - **Before onboarding Client #1 (deferred until a real clinic signs up):**
   1. Rotate/update `STAFF_PASSWORD` and `GEMINI_API_KEY` in Vercel Environment Variables (and optionally add `AT_USERNAME`, `AT_API_KEY`, and `WEBHOOK_SECRET`).
   2. Switch `db.js` to use a server-only Supabase Secret Key and lock down public `anon` reads on `appointments`, `call_logs`, and `urgent_alerts` in Supabase RLS for strict medical privacy.
+- **Future separate sprints (not included in Sprint 15):** Kenya-local timezone handling, reliable reminder delivery status/retries, and public-route rate limiting.
 - **Optional:** Demo to local clinics and draft a LinkedIn showcase post.
