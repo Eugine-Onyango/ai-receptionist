@@ -386,6 +386,26 @@
         </div>
       </div>
 
+      <!-- Sprint 18: Clinic Operations & Monthly ROI Summary Strip -->
+      <div class="ops-summary-strip" style="margin-bottom: 18px;">
+        <div class="ops-metric">
+          <span class="ops-label">Today's Visits</span>
+          <strong id="opsTodayVisits">0</strong>
+        </div>
+        <div class="ops-metric">
+          <span class="ops-label">Checked In Now</span>
+          <strong id="opsCheckedIn" class="stat-green">0</strong>
+        </div>
+        <div class="ops-metric">
+          <span class="ops-label">This Month's Bookings</span>
+          <strong id="opsMonthBookings" class="stat-blue">0</strong>
+        </div>
+        <div class="ops-metric">
+          <span class="ops-label">No-Show Rate</span>
+          <strong id="opsNoShowRate">0%</strong>
+        </div>
+      </div>
+
       <!-- Sprint 8.3: Today vs. Tomorrow Visual Day Slot Board -->
       <section class="card slot-board-card" style="margin-bottom: 18px;">
         <div class="panel-header" style="margin-bottom: 12px;">
@@ -470,7 +490,9 @@
             <div id="aptFilterGroup" class="filter-pills">
               <button type="button" class="filter-pill active" data-status-filter="All">All</button>
               <button type="button" class="filter-pill" data-status-filter="Confirmed">Confirmed</button>
+              <button type="button" class="filter-pill" data-status-filter="Checked In">Checked In</button>
               <button type="button" class="filter-pill" data-status-filter="Completed">Completed</button>
+              <button type="button" class="filter-pill" data-status-filter="No-Show">No-Show</button>
               <button type="button" class="filter-pill" data-status-filter="Cancelled">Cancelled</button>
             </div>
           </div>

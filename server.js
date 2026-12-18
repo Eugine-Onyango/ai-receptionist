@@ -8,6 +8,7 @@ const {
   getDateOffset,
   getAvailableSlots,
   createAppointment,
+  updateAppointment,
   updateAppointmentStatus,
   deleteAppointment,
   resolveUrgentAlert,
@@ -164,7 +165,7 @@ app.get('/api/health', wrap(async (req, res) => {
   res.json({
     status: 'ok',
     clinic: clinic.name,
-    sprint: '17',
+    sprint: '18',
     storageMode: getStorageMode(),
     smsMode: getSmsMode(),
     aiMode: runtimeGeminiKey ? 'gemini' : 'built-in',
@@ -386,12 +387,22 @@ app.post('/api/appointments', requireStaff, wrap(async (req, res) => {
   res.status(201).json(result.appointment);
 }));
 
+const VALID_APPOINTMENT_STATUSES = ['Confirmed', 'Checked In', 'Completed', 'No-Show', 'Cancelled'];
+
 app.patch('/api/appointments/:id', requireStaff, wrap(async (req, res) => {
-  const { status } = req.body || {};
-  if (!['Confirmed', 'Completed', 'Cancelled'].includes(status)) {
-    return res.status(400).json({ error: 'Status must be Confirmed, Completed, or Cancelled.' });
+  const { status, assignedDoctor } = req.body || {};
+  const hasStatus = status !== undefined;
+  const hasDoctor = typeof assignedDoctor === 'string';
+
+  if (!hasStatus && !hasDoctor) {
+    return res.status(400).json({ error: 'Provide status and/or assignedDoctor to update.' });
   }
-  const updated = await updateAppointmentStatus(req.params.id, status);
+  if (hasStatus && !VALID_APPOINTMENT_STATUSES.includes(status)) {
+    return res.status(400).json({
+      error: `Status must be one of: ${VALID_APPOINTMENT_STATUSES.join(', ')}.`
+    });
+  }
+  const updated = await updateAppointment(req.params.id, { status, assignedDoctor });
   if (!updated) return res.status(404).json({ error: 'Appointment not found.' });
   res.json(updated);
 }));

@@ -136,6 +136,7 @@ const mapAptFromRow = (r) => ({
   status: r.status,
   source: r.source,
   notes: r.notes,
+  assignedDoctor: r.assigned_doctor || '',
   reminderSent: Boolean(r.reminder_sent),
   createdAt: r.created_at
 });
@@ -299,6 +300,7 @@ async function createAppointment(input) {
     status: 'Confirmed',
     source: input.source || 'AI Receptionist',
     notes: (input.notes || '').trim() || 'Booked via AI Receptionist',
+    assignedDoctor: (input.assignedDoctor || '').trim(),
     reminderSent: false,
     createdAt: new Date().toISOString()
   };
@@ -307,12 +309,18 @@ async function createAppointment(input) {
   return { appointment };
 }
 
-async function updateAppointmentStatus(id, status) {
+async function updateAppointment(id, { status, assignedDoctor } = {}) {
+  const hasStatus = typeof status === 'string' && status.length > 0;
+  const hasDoctor = typeof assignedDoctor === 'string';
+
   if (getSupabaseConfig()) {
+    const body = {};
+    if (hasStatus) body.status = status;
+    if (hasDoctor) body.assigned_doctor = assignedDoctor.trim().slice(0, 120);
     const rows = await sbFetch(`appointments?id=eq.${encodeURIComponent(id)}`, {
       method: 'PATCH',
       prefer: 'return=representation',
-      body: { status }
+      body
     });
     return rows && rows[0] ? mapAptFromRow(rows[0]) : null;
   }
@@ -320,9 +328,14 @@ async function updateAppointmentStatus(id, status) {
   const db = readLocalDb();
   const apt = db.appointments.find((a) => a.id === id);
   if (!apt) return null;
-  apt.status = status;
+  if (hasStatus) apt.status = status;
+  if (hasDoctor) apt.assignedDoctor = assignedDoctor.trim().slice(0, 120);
   writeLocalDb(db);
   return apt;
+}
+
+async function updateAppointmentStatus(id, status) {
+  return updateAppointment(id, { status });
 }
 
 async function deleteAppointment(id) {
@@ -612,6 +625,7 @@ module.exports = {
   validateBookingSlot,
   getAvailableSlots,
   createAppointment,
+  updateAppointment,
   updateAppointmentStatus,
   deleteAppointment,
   findAppointmentByCaller,

@@ -1729,6 +1729,79 @@ h1, h2, h3, h4 {
   font-weight: 600;
 }
 
+/* Sprint 18: Clinic Operations Summary Strip, Workflow Statuses & Doctor Select */
+.ops-summary-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  padding: 12px 16px;
+  box-shadow: var(--shadow-card);
+}
+
+@media (max-width: 720px) {
+  .ops-summary-strip {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.ops-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 8px;
+  border-radius: 10px;
+  background: var(--surface-inset);
+  border: 1px solid var(--border);
+}
+
+.ops-label {
+  font-size: 0.71rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.ops-metric strong {
+  font-size: 1.15rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.status-Checked-In {
+  background: var(--warning-soft);
+  color: var(--warning-text);
+  border: 1px solid var(--warning-border);
+}
+
+.status-No-Show {
+  background: var(--surface-soft);
+  color: var(--danger-text);
+  border: 1px solid var(--danger-border);
+}
+
+.doctor-select {
+  margin-top: 5px;
+  background: var(--surface-inset);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 3px 7px;
+  max-width: 195px;
+  cursor: pointer;
+}
+
+.doctor-select:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
 .footer-meta {
   display: inline-flex;
   align-items: center;

@@ -66,6 +66,10 @@ const statTotalAptsEl = document.getElementById('statTotalApts');
 const statConfirmedAptsEl = document.getElementById('statConfirmedApts');
 const statTotalCallsEl = document.getElementById('statTotalCalls');
 const statOpenSlotsEl = document.getElementById('statOpenSlots');
+const opsTodayVisitsEl = document.getElementById('opsTodayVisits');
+const opsCheckedInEl = document.getElementById('opsCheckedIn');
+const opsMonthBookingsEl = document.getElementById('opsMonthBookings');
+const opsNoShowRateEl = document.getElementById('opsNoShowRate');
 const urgentAlertsSectionEl = document.getElementById('urgentAlertsSection');
 const urgentAlertsListEl = document.getElementById('urgentAlertsList');
 const appointmentsTableBodyEl = document.getElementById('appointmentsTableBody');
@@ -525,6 +529,21 @@ function renderDashboard(state) {
   statTotalCallsEl.textContent = logs.length;
   statOpenSlotsEl.textContent = state.slots?.tomorrow?.available?.length ?? 0;
 
+  // Sprint 18: Clinic Operations & Monthly ROI Summary
+  const todayDate = state.slots?.today?.date || '';
+  const currentMonth = todayDate ? todayDate.slice(0, 7) : '';
+  const todayVisits = apts.filter((a) => a.date === todayDate && a.status !== 'Cancelled').length;
+  const checkedInNow = apts.filter((a) => a.status === 'Checked In').length;
+  const monthBookings = currentMonth ? apts.filter((a) => String(a.date || '').startsWith(currentMonth)).length : apts.length;
+  const nonCancelled = apts.filter((a) => a.status !== 'Cancelled');
+  const noShows = apts.filter((a) => a.status === 'No-Show').length;
+  const noShowPct = nonCancelled.length ? Math.round((noShows / nonCancelled.length) * 100) : 0;
+
+  if (opsTodayVisitsEl) opsTodayVisitsEl.textContent = todayVisits;
+  if (opsCheckedInEl) opsCheckedInEl.textContent = checkedInNow;
+  if (opsMonthBookingsEl) opsMonthBookingsEl.textContent = monthBookings;
+  if (opsNoShowRateEl) opsNoShowRateEl.textContent = `${noShowPct}%`;
+
   // Sprint 8.3: Render Today vs. Tomorrow Visual Day Slot Board
   renderVisualSlotBoard(state.slots, apts);
 
@@ -647,6 +666,16 @@ function renderAppointmentsTable() {
       : '';
     const waHref = escapeHtml(buildWhatsAppLink(apt.phone, buildConfirmMsg(apt)));
 
+    const statusCss = String(apt.status || 'Confirmed').replace(/\s+/g, '-');
+    const doctorsList = Array.isArray(clinic?.doctors) ? clinic.doctors : [];
+    const doctorOptions = [
+      `<option value="">Unassigned Doctor</option>`,
+      ...doctorsList.map((d) => {
+        const selected = apt.assignedDoctor === d ? ' selected' : '';
+        return `<option value="${escapeHtml(d)}"${selected}>${escapeHtml(d)}</option>`;
+      })
+    ].join('');
+
     tr.innerHTML = `
       <td>
         <div class="cell-main">${escapeHtml(apt.patientName)}</div>
@@ -655,12 +684,15 @@ function renderAppointmentsTable() {
       <td>
         <div class="cell-main">${escapeHtml(apt.service)}</div>
         <div class="cell-sub">${escapeHtml(apt.notes || '')}</div>
+        <select class="doctor-select" data-assign-id="${escapeHtml(apt.id)}" aria-label="Assign doctor">
+          ${doctorOptions}
+        </select>
       </td>
       <td>
         <div class="cell-main">${escapeHtml(apt.date)}</div>
         <div class="cell-sub">${escapeHtml(apt.time)}</div>
       </td>
-      <td><span class="status-badge status-${escapeHtml(apt.status)}">${escapeHtml(apt.status)}</span></td>
+      <td><span class="status-badge status-${escapeHtml(statusCss)}">${escapeHtml(apt.status)}</span></td>
       <td>${reminderCell}</td>
       <td>
         <div class="apt-actions">
@@ -672,6 +704,16 @@ function renderAppointmentsTable() {
           <div class="apt-actions" style="position:relative;">
             <button class="apt-menu-btn" data-menu-id="${escapeHtml(apt.id)}" title="More actions" aria-haspopup="true" aria-expanded="false">&bull;&bull;&bull;</button>
             <div class="apt-menu-dropdown" id="apt-menu-${escapeHtml(apt.id)}">
+              ${apt.status === 'Confirmed' ? `
+              <button class="apt-menu-item" data-act="Checked In" data-id="${escapeHtml(apt.id)}">
+                <svg class="icon icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"></path></svg>
+                Check In Patient
+              </button>` : ''}
+              ${apt.status !== 'No-Show' && apt.status !== 'Completed' ? `
+              <button class="apt-menu-item" data-act="No-Show" data-id="${escapeHtml(apt.id)}">
+                <svg class="icon icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+                Mark No-Show
+              </button>` : ''}
               <button class="apt-menu-item" data-act="Calendar" data-id="${escapeHtml(apt.id)}">
                 <svg class="icon icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
                 Download .ics
@@ -699,6 +741,27 @@ if (aptSearchInputEl) {
   aptSearchInputEl.addEventListener('input', () => {
     currentSearchQuery = aptSearchInputEl.value || '';
     renderAppointmentsTable();
+  });
+}
+
+// Sprint 18: Handle inline Doctor Assignment changes
+if (appointmentsTableBodyEl) {
+  appointmentsTableBodyEl.addEventListener('change', async (e) => {
+    const sel = e.target.closest('select[data-assign-id]');
+    if (!sel) return;
+    const id = sel.getAttribute('data-assign-id');
+    const assignedDoctor = sel.value;
+    const res = await fetch(`/api/appointments/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ assignedDoctor })
+    });
+    if (res.ok) {
+      showToast(assignedDoctor ? `Assigned ${assignedDoctor} to ${id}!` : `Cleared doctor assignment for ${id}.`, 'success');
+      loadState();
+    } else {
+      showToast('Could not update doctor assignment.', 'danger');
+    }
   });
 }
 
