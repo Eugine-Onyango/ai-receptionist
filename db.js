@@ -136,6 +136,7 @@ const mapAptFromRow = (r) => ({
   status: r.status,
   source: r.source,
   notes: r.notes,
+  insuranceProvider: r.insurance_provider || '',
   assignedDoctor: r.assigned_doctor || '',
   reminderSent: Boolean(r.reminder_sent),
   createdAt: r.created_at
@@ -179,6 +180,7 @@ function getDefaultData() {
         status: 'Confirmed',
         source: 'AI Receptionist',
         notes: 'First-time visit, using Jubilee insurance',
+        insuranceProvider: 'Jubilee',
         reminderSent: false,
         createdAt: new Date(Date.now() - 3600 * 1000 * 2).toISOString()
       },
@@ -192,6 +194,7 @@ function getDefaultData() {
         status: 'Confirmed',
         source: 'AI Receptionist',
         notes: 'Routine 6-month checkup',
+        insuranceProvider: 'Cash / M-Pesa',
         reminderSent: false,
         createdAt: new Date(Date.now() - 3600 * 1000).toISOString()
       }
@@ -254,7 +257,9 @@ async function getAvailableSlots(dateStr) {
 async function createAppointment(input) {
   const validated = validateBookingSlot(input.date || getDateOffset(1), input.time || '10:00 AM');
   if (validated.error) return { error: validated.error };
-
+  const insuranceProvider = typeof input.insuranceProvider === 'string'
+    ? input.insuranceProvider.trim().slice(0, 80)
+    : '';
   const { date, time } = validated;
   const id = generateId('APT');
 
@@ -272,7 +277,8 @@ async function createAppointment(input) {
           time,
           status: 'Confirmed',
           source: input.source || 'AI Receptionist',
-          notes: (input.notes || '').trim() || 'Booked via AI Receptionist'
+          notes: (input.notes || '').trim() || 'Booked via AI Receptionist',
+          insurance_provider: insuranceProvider
         }
       });
       return { appointment: mapAptFromRow(rows[0]) };
@@ -300,6 +306,7 @@ async function createAppointment(input) {
     status: 'Confirmed',
     source: input.source || 'AI Receptionist',
     notes: (input.notes || '').trim() || 'Booked via AI Receptionist',
+    insuranceProvider,
     assignedDoctor: (input.assignedDoctor || '').trim(),
     reminderSent: false,
     createdAt: new Date().toISOString()
@@ -309,14 +316,18 @@ async function createAppointment(input) {
   return { appointment };
 }
 
-async function updateAppointment(id, { status, assignedDoctor } = {}) {
+async function updateAppointment(id, { status, assignedDoctor, insuranceProvider, notes } = {}) {
   const hasStatus = typeof status === 'string' && status.length > 0;
   const hasDoctor = typeof assignedDoctor === 'string';
+  const hasInsuranceProvider = typeof insuranceProvider === 'string';
+  const hasNotes = typeof notes === 'string';
 
   if (getSupabaseConfig()) {
     const body = {};
     if (hasStatus) body.status = status;
     if (hasDoctor) body.assigned_doctor = assignedDoctor.trim().slice(0, 120);
+    if (hasInsuranceProvider) body.insurance_provider = insuranceProvider.trim().slice(0, 80);
+    if (hasNotes) body.notes = notes.trim().slice(0, 500);
     const rows = await sbFetch(`appointments?id=eq.${encodeURIComponent(id)}`, {
       method: 'PATCH',
       prefer: 'return=representation',
@@ -330,6 +341,8 @@ async function updateAppointment(id, { status, assignedDoctor } = {}) {
   if (!apt) return null;
   if (hasStatus) apt.status = status;
   if (hasDoctor) apt.assignedDoctor = assignedDoctor.trim().slice(0, 120);
+  if (hasInsuranceProvider) apt.insuranceProvider = insuranceProvider.trim().slice(0, 80);
+  if (hasNotes) apt.notes = notes.trim().slice(0, 500);
   writeLocalDb(db);
   return apt;
 }

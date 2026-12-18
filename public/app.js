@@ -76,6 +76,16 @@ const appointmentsTableBodyEl = document.getElementById('appointmentsTableBody')
 const callLogsListEl = document.getElementById('callLogsList');
 const refreshDashBtn = document.getElementById('refreshDashBtn');
 const sendRemindersBtn = document.getElementById('sendRemindersBtn');
+const exportWorklistBtnEl = document.getElementById('exportWorklistBtn');
+const appointmentNotesModalEl = document.getElementById('appointmentNotesModal');
+const appointmentNotesFormEl = document.getElementById('appointmentNotesForm');
+const appointmentNotesIdEl = document.getElementById('appointmentNotesId');
+const appointmentNotesPatientEl = document.getElementById('appointmentNotesPatient');
+const appointmentInsuranceInputEl = document.getElementById('appointmentInsuranceInput');
+const appointmentNotesInputEl = document.getElementById('appointmentNotesInput');
+const appointmentNotesSaveBtnEl = document.getElementById('appointmentNotesSaveBtn');
+const appointmentNotesCloseBtnEl = document.getElementById('appointmentNotesCloseBtn');
+const appointmentNotesCancelBtnEl = document.getElementById('appointmentNotesCancelBtn');
 const boardTodayDateEl = document.getElementById('boardTodayDate');
 const boardTomorrowDateEl = document.getElementById('boardTomorrowDate');
 const boardTodayGridEl = document.getElementById('boardTodayGrid');
@@ -637,6 +647,8 @@ function renderAppointmentsTable() {
       String(apt.phone || '').toLowerCase().includes(q) ||
       String(apt.id || '').toLowerCase().includes(q) ||
       String(apt.service || '').toLowerCase().includes(q) ||
+      String(apt.insuranceProvider || '').toLowerCase().includes(q) ||
+      String(apt.notes || '').toLowerCase().includes(q) ||
       String(apt.date || '').toLowerCase().includes(q)
     );
   });
@@ -644,12 +656,12 @@ function renderAppointmentsTable() {
   appointmentsTableBodyEl.innerHTML = '';
   if (!latestAppointments.length) {
     appointmentsTableBodyEl.innerHTML =
-      '<tr><td colspan="6" class="empty-state">No appointments booked yet. Call Grace to create one!</td></tr>';
+      '<tr><td colspan="7" class="empty-state">No appointments booked yet. Call Grace to create one!</td></tr>';
     return;
   }
   if (!filtered.length) {
     appointmentsTableBodyEl.innerHTML =
-      '<tr><td colspan="6" class="empty-state">No matching appointments found for your search or filter.</td></tr>';
+      '<tr><td colspan="7" class="empty-state">No matching appointments found for your search or filter.</td></tr>';
     return;
   }
 
@@ -688,6 +700,7 @@ function renderAppointmentsTable() {
           ${doctorOptions}
         </select>
       </td>
+      <td><span class="insurance-badge">${apt.insuranceProvider ? escapeHtml(apt.insuranceProvider) : '&mdash;'}</span></td>
       <td>
         <div class="cell-main">${escapeHtml(apt.date)}</div>
         <div class="cell-sub">${escapeHtml(apt.time)}</div>
@@ -714,6 +727,10 @@ function renderAppointmentsTable() {
                 <svg class="icon icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
                 Mark No-Show
               </button>` : ''}
+              <button class="apt-menu-item" data-act="EditNotesInsurance" data-id="${escapeHtml(apt.id)}">
+                <svg class="icon icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"></path></svg>
+                Edit Notes &amp; Insurance
+              </button>
               <button class="apt-menu-item" data-act="Calendar" data-id="${escapeHtml(apt.id)}">
                 <svg class="icon icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
                 Download .ics
@@ -734,6 +751,69 @@ function renderAppointmentsTable() {
       </td>
     `;
     appointmentsTableBodyEl.appendChild(tr);
+  });
+}
+
+function openAppointmentNotesModal(appointment) {
+  if (!appointmentNotesModalEl || !appointmentNotesFormEl) return;
+  appointmentNotesIdEl.value = appointment.id;
+  appointmentNotesPatientEl.textContent = `${appointment.patientName} · ${appointment.id}`;
+  appointmentInsuranceInputEl.value = appointment.insuranceProvider || '';
+  appointmentNotesInputEl.value = appointment.notes || '';
+  appointmentNotesModalEl.classList.remove('hidden');
+  appointmentInsuranceInputEl.focus();
+}
+
+function closeAppointmentNotesModal() {
+  if (appointmentNotesModalEl) appointmentNotesModalEl.classList.add('hidden');
+}
+
+if (appointmentNotesCloseBtnEl) {
+  appointmentNotesCloseBtnEl.addEventListener('click', closeAppointmentNotesModal);
+}
+
+if (appointmentNotesCancelBtnEl) {
+  appointmentNotesCancelBtnEl.addEventListener('click', closeAppointmentNotesModal);
+}
+
+if (appointmentNotesModalEl) {
+  appointmentNotesModalEl.addEventListener('click', (e) => {
+    if (e.target === appointmentNotesModalEl) closeAppointmentNotesModal();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !appointmentNotesModalEl.classList.contains('hidden')) {
+      closeAppointmentNotesModal();
+    }
+  });
+}
+
+if (appointmentNotesFormEl) {
+  appointmentNotesFormEl.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = appointmentNotesIdEl.value;
+    appointmentNotesSaveBtnEl.disabled = true;
+    try {
+      const res = await fetch(`/api/appointments/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          insuranceProvider: appointmentInsuranceInputEl.value,
+          notes: appointmentNotesInputEl.value
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(data.error || 'Could not update appointment notes and insurance.', 'danger');
+        return;
+      }
+      closeAppointmentNotesModal();
+      showToast(`Notes and insurance updated for ${id}.`, 'success');
+      await loadState();
+    } catch {
+      showToast('Network error — could not save appointment details.', 'danger');
+    } finally {
+      appointmentNotesSaveBtnEl.disabled = false;
+    }
   });
 }
 
@@ -981,6 +1061,12 @@ appointmentsTableBodyEl.addEventListener('click', async (e) => {
   const id = btn.getAttribute('data-id');
   const act = btn.getAttribute('data-act');
 
+  if (act === 'EditNotesInsurance') {
+    const appointment = latestAppointments.find((apt) => apt.id === id);
+    if (appointment) openAppointmentNotesModal(appointment);
+    return;
+  }
+
   if (act === 'Calendar') {
     const apt = latestAppointments.find((a) => a.id === id);
     if (apt) {
@@ -1007,6 +1093,12 @@ refreshDashBtn.addEventListener('click', async () => {
   await loadState();
   showToast('Clinic dashboard refreshed!', 'info');
 });
+
+if (exportWorklistBtnEl) {
+  exportWorklistBtnEl.addEventListener('click', () => {
+    window.location.href = '/api/appointments/export?date=today';
+  });
+}
 
 if (sendRemindersBtn) {
   sendRemindersBtn.addEventListener('click', async () => {

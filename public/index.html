@@ -469,6 +469,14 @@
                 </svg>
                 <span>Refresh</span>
               </button>
+              <button id="exportWorklistBtn" class="btn btn-ghost btn-sm" type="button" title="Download today's morning worklist as CSV">
+                <svg class="icon icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="7 10 12 15 17 10"></polyline>
+                  <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+                <span>Export Worklist (CSV)</span>
+              </button>
             </div>
           </div>
 
@@ -503,6 +511,7 @@
                 <tr>
                   <th>ID &amp; Patient</th>
                   <th>Service</th>
+                  <th>Insurance</th>
                   <th>Date &amp; Time</th>
                   <th>Status</th>
                   <th>SMS</th>
@@ -756,6 +765,41 @@
         <div class="form-actions" style="justify-content: flex-end;">
           <button type="button" id="staffLoginCancelBtn" class="btn btn-ghost">Cancel</button>
           <button type="submit" class="btn btn-primary">Unlock Staff Desk</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="appointmentNotesModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="appointmentNotesTitle">
+    <div class="modal-card appointment-notes-modal-card">
+      <div class="modal-head appointment-notes-modal-head">
+        <div>
+          <h3 id="appointmentNotesTitle">Edit Notes &amp; Insurance</h3>
+          <p id="appointmentNotesPatient" class="subtitle"></p>
+        </div>
+        <button id="appointmentNotesCloseBtn" class="apt-menu-btn" type="button" aria-label="Close edit appointment details">&times;</button>
+      </div>
+      <form id="appointmentNotesForm" class="settings-form appointment-notes-form">
+        <input id="appointmentNotesId" type="hidden" />
+        <label class="field" for="appointmentInsuranceInput">
+          <span>Insurance Provider</span>
+          <input id="appointmentInsuranceInput" type="text" maxlength="80" list="insuranceProviderOptions" placeholder="e.g. SHA / NHIF or Cash / M-Pesa" />
+          <datalist id="insuranceProviderOptions">
+            <option value="Jubilee"></option>
+            <option value="SHA / NHIF"></option>
+            <option value="AAR"></option>
+            <option value="Britam"></option>
+            <option value="CIC"></option>
+            <option value="Cash / M-Pesa"></option>
+          </datalist>
+        </label>
+        <label class="field" for="appointmentNotesInput">
+          <span>Clinical / Front-Desk Notes</span>
+          <textarea id="appointmentNotesInput" rows="5" maxlength="500" placeholder="Add helpful notes for the clinic team (500 characters max)"></textarea>
+        </label>
+        <div class="form-actions appointment-notes-actions">
+          <button id="appointmentNotesCancelBtn" class="btn btn-ghost" type="button">Cancel</button>
+          <button id="appointmentNotesSaveBtn" class="btn btn-primary" type="submit">Save Changes</button>
         </div>
       </form>
     </div>

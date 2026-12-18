@@ -165,7 +165,7 @@ app.get('/api/health', wrap(async (req, res) => {
   res.json({
     status: 'ok',
     clinic: clinic.name,
-    sprint: '18',
+    sprint: '19',
     storageMode: getStorageMode(),
     smsMode: getSmsMode(),
     aiMode: runtimeGeminiKey ? 'gemini' : 'built-in',
@@ -252,6 +252,10 @@ app.post('/api/chat', wrap(async (req, res) => {
     history,
     apiKey: runtimeGeminiKey
   });
+  if (result.appointment) {
+    const { notes, insuranceProvider, ...publicAppointment } = result.appointment;
+    return res.json({ ...result, appointment: publicAppointment });
+  }
   res.json(result);
 }));
 
@@ -377,12 +381,69 @@ app.get('/api/appointments', requireStaff, wrap(async (req, res) => {
   res.json(db.appointments);
 }));
 
+function isValidCsvDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day;
+}
+
+function csvCell(value) {
+  let text = String(value ?? '');
+  if (/^[\t\r\n ]*[=+\-@]/.test(text)) text = `'${text}`;
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
+app.get('/api/appointments/export', requireStaff, wrap(async (req, res) => {
+  const requestedDate = String(req.query.date || 'today').trim().toLowerCase();
+  let exportDate = requestedDate;
+  if (requestedDate === 'today') exportDate = getDateOffset(0);
+  else if (requestedDate === 'tomorrow') exportDate = getDateOffset(1);
+  else if (requestedDate !== 'all' && !isValidCsvDate(requestedDate)) {
+    return res.status(400).json({ error: 'Date must be today, tomorrow, all, or a valid YYYY-MM-DD date.' });
+  }
+
+  const db = await getDb();
+  const appointments = (exportDate === 'all'
+    ? db.appointments
+    : db.appointments.filter((appointment) => appointment.date === exportDate)
+  ).slice().sort((a, b) =>
+    String(a.date || '').localeCompare(String(b.date || '')) ||
+    String(a.time || '').localeCompare(String(b.time || ''))
+  );
+  const rows = [
+    ['ID', 'Date', 'Time', 'Patient', 'Phone', 'Service', 'Doctor', 'Insurance', 'Status', 'Notes', 'Reminder Sent'],
+    ...appointments.map((appointment) => [
+      appointment.id,
+      appointment.date,
+      appointment.time,
+      appointment.patientName,
+      appointment.phone,
+      appointment.service,
+      appointment.assignedDoctor,
+      appointment.insuranceProvider,
+      appointment.status,
+      appointment.notes,
+      appointment.reminderSent ? 'Yes' : 'No'
+    ])
+  ];
+
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="clinic-worklist-${exportDate}.csv"`);
+  res.send(`${rows.map((row) => row.map(csvCell).join(',')).join('\r\n')}\r\n`);
+}));
+
 app.post('/api/appointments', requireStaff, wrap(async (req, res) => {
-  const { patientName, phone, service, date, time, notes } = req.body || {};
+  const { patientName, phone, service, date, time, notes, insuranceProvider } = req.body || {};
   if (!patientName || !service) {
     return res.status(400).json({ error: 'patientName and service are required.' });
   }
-  const result = await createAppointment({ patientName, phone, service, date, time, notes });
+  if (insuranceProvider !== undefined && typeof insuranceProvider !== 'string') {
+    return res.status(400).json({ error: 'insuranceProvider must be a string.' });
+  }
+  const result = await createAppointment({ patientName, phone, service, date, time, notes, insuranceProvider });
   if (result.error) return res.status(409).json({ error: result.error });
   res.status(201).json(result.appointment);
 }));
@@ -390,19 +451,27 @@ app.post('/api/appointments', requireStaff, wrap(async (req, res) => {
 const VALID_APPOINTMENT_STATUSES = ['Confirmed', 'Checked In', 'Completed', 'No-Show', 'Cancelled'];
 
 app.patch('/api/appointments/:id', requireStaff, wrap(async (req, res) => {
-  const { status, assignedDoctor } = req.body || {};
+  const { status, assignedDoctor, insuranceProvider, notes } = req.body || {};
   const hasStatus = status !== undefined;
   const hasDoctor = typeof assignedDoctor === 'string';
+  const hasInsuranceProvider = insuranceProvider !== undefined;
+  const hasNotes = notes !== undefined;
 
-  if (!hasStatus && !hasDoctor) {
-    return res.status(400).json({ error: 'Provide status and/or assignedDoctor to update.' });
+  if (!hasStatus && !hasDoctor && !hasInsuranceProvider && !hasNotes) {
+    return res.status(400).json({ error: 'Provide at least one appointment field to update.' });
+  }
+  if (hasInsuranceProvider && typeof insuranceProvider !== 'string') {
+    return res.status(400).json({ error: 'insuranceProvider must be a string.' });
+  }
+  if (hasNotes && typeof notes !== 'string') {
+    return res.status(400).json({ error: 'notes must be a string.' });
   }
   if (hasStatus && !VALID_APPOINTMENT_STATUSES.includes(status)) {
     return res.status(400).json({
       error: `Status must be one of: ${VALID_APPOINTMENT_STATUSES.join(', ')}.`
     });
   }
-  const updated = await updateAppointment(req.params.id, { status, assignedDoctor });
+  const updated = await updateAppointment(req.params.id, { status, assignedDoctor, insuranceProvider, notes });
   if (!updated) return res.status(404).json({ error: 'Appointment not found.' });
   res.json(updated);
 }));

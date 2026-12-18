@@ -4,7 +4,7 @@
 - **Git Branch:** `main` (`https://github.com/Eugine-Onyango/ai-receptionist`)
 - **Live Production URL:** `https://ai-receptionist-phi-bay.vercel.app` (Public `200 OK` Patient Call View; Staff Dashboard & private APIs locked `401 Unauthorized` behind `STAFF_PASSWORD`).
 - **Database:** Supabase Postgres (`eu-central-1`, tables: `clinic_profiles`, `appointments`, `call_logs`, `urgent_alerts` with RLS + partial unique slot index; `appointments.reminder_sent` boolean column added).
-- **Stage:** Sprints 0–18 complete and live on Vercel! Full commercial clinic workflow, privacy locks, rate limiting, and Kenya timezone hardened.
+- **Stage:** Sprints 0–19 complete. Sprint 19 is implemented and locally verified; it adds insurance and clinical notes plus a protected worklist export.
 
 ## What's Done
 - **Sprints 0–6:** Express backend, single-source clinic profile, appointment diary with double-booking guard, browser voice call screen, clinic dashboard, white-label settings, and Vapi/Retell webhook stub.
@@ -51,6 +51,11 @@
   - `db.js` + `server.js`: Added `updateAppointment(id, { status, assignedDoctor })` supporting all 5 workflow statuses and doctor assignment via `PATCH /api/appointments/:id`.
   - `public/index.html` + `public/styles.css` + `public/app.js`: Added Clinic Operations Summary Strip (Today's Visits, Checked In Now, This Month's Bookings, No-Show Rate), `Checked In` / `No-Show` filter pills & overflow menu actions, and inline Doctor Assignment dropdown on every appointment row.
   - Verified live against Supabase Postgres (Check-In + Doctor Assignment + No-Show + cleanup).
+- **Sprint 19 (Insurance & Clinical Notes + Morning Worklist CSV Export):**
+  - `db.js`: Added `insuranceProvider` mapping, seeded local examples, optional trimmed/capped insurance on appointment creation, and insurance/notes updates (80/500 character limits) in Supabase and local JSON.
+  - `server.js`: Expanded staff-only appointment PATCH fields and added staff-only CSV exports for today, tomorrow, all, or a valid date. CSV fields are quoted/escaped and formula-safe; health reports Sprint 19. Public chat responses omit stored insurance and notes.
+  - `public/index.html` + `public/app.js` + `public/styles.css`: Added the compact Today CSV export button, insurance badge, and themed Notes & Insurance edit modal in the appointment action menu, with mobile table/header layout adjustments.
+  - Verified local auth protection, CSV escaping/formula-injection handling, PATCH persistence and field limits, Supabase mapping, public response privacy, and required JavaScript syntax checks.
 
 ## Next Steps
 - **Before onboarding Client #1:**
