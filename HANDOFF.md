@@ -4,7 +4,7 @@
 - **Git Branch:** `main` (`https://github.com/Eugine-Onyango/ai-receptionist`)
 - **Live Production URL:** `https://ai-receptionist-phi-bay.vercel.app` (Public `200 OK` Patient Call View; Staff Dashboard & private APIs locked `401 Unauthorized` behind `STAFF_PASSWORD`).
 - **Database:** Supabase Postgres (`eu-central-1`, tables: `clinic_profiles`, `appointments`, `call_logs`, `urgent_alerts` with RLS + partial unique slot index; `appointments.reminder_sent` boolean column added).
-- **Stage:** Sprints 0–17 complete and locally verified. Sprint 17 adds rate limits, server-only Supabase key support, and a privacy trust signal.
+- **Stage:** Sprints 0–18 complete and live on Vercel! Full commercial clinic workflow, privacy locks, rate limiting, and Kenya timezone hardened.
 
 ## What's Done
 - **Sprints 0–6:** Express backend, single-source clinic profile, appointment diary with double-booking guard, browser voice call screen, clinic dashboard, white-label settings, and Vapi/Retell webhook stub.
@@ -46,8 +46,13 @@
   - `db.js`: Supabase configuration now prefers `SUPABASE_SECRET_KEY`, then `SUPABASE_SERVICE_ROLE_KEY`, before publishable/anon fallbacks. `.env.example` documents the server-only key.
   - `public/index.html` + `public/styles.css`: Added the subtle “Staff-Protected Records • Encrypted Transit • Kenya DPA Ready” footer trust signal beside the storage badge.
   - Verified locally with login threshold/reset tests, call-log cap tests, Supabase key-priority/fallback tests, and required JavaScript syntax checks.
+- **Sprint 18 (Clinic Operating Workflow — Check-In, No-Show, Assigned Doctor & Monthly ROI Summary):**
+  - Applied Supabase migration `add_clinic_workflow_columns` adding `assigned_doctor` and expanding status constraint to `Confirmed`, `Checked In`, `Completed`, `No-Show`, `Cancelled`.
+  - `db.js` + `server.js`: Added `updateAppointment(id, { status, assignedDoctor })` supporting all 5 workflow statuses and doctor assignment via `PATCH /api/appointments/:id`.
+  - `public/index.html` + `public/styles.css` + `public/app.js`: Added Clinic Operations Summary Strip (Today's Visits, Checked In Now, This Month's Bookings, No-Show Rate), `Checked In` / `No-Show` filter pills & overflow menu actions, and inline Doctor Assignment dropdown on every appointment row.
+  - Verified live against Supabase Postgres (Check-In + Doctor Assignment + No-Show + cleanup).
 
 ## Next Steps
-- **Sprint 18:** Clinic operating workflow (`Checked In` / `No-Show` statuses, assigned doctor, and daily/monthly summary metrics).
-- **Supabase production hardening:** Configure the server-only Supabase key in Vercel and apply the planned RLS lockdown before onboarding a real clinic.
-- **Before onboarding Client #1:** Rotate `STAFF_PASSWORD` and `GEMINI_API_KEY` in Vercel Environment Variables (and optionally add `AT_USERNAME`, `AT_API_KEY`, and `WEBHOOK_SECRET`).
+- **Before onboarding Client #1:**
+  1. Rotate `STAFF_PASSWORD` and `GEMINI_API_KEY` in Vercel Environment Variables (and optionally add `AT_USERNAME`, `AT_API_KEY`, and `WEBHOOK_SECRET`).
+  2. Configure `SUPABASE_SECRET_KEY` in Vercel and lock down public `anon` RLS policies on `appointments`, `call_logs`, and `urgent_alerts` in Supabase.
