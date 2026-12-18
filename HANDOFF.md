@@ -4,7 +4,7 @@
 - **Git Branch:** `main` (`https://github.com/Eugine-Onyango/ai-receptionist`)
 - **Live Production URL:** `https://ai-receptionist-phi-bay.vercel.app` (Public `200 OK` Patient Call View; Staff Dashboard & private APIs locked `401 Unauthorized` behind `STAFF_PASSWORD`).
 - **Database:** Supabase Postgres (`eu-central-1`, tables: `clinic_profiles`, `appointments`, `call_logs`, `urgent_alerts` with RLS + partial unique slot index; `appointments.reminder_sent` boolean column added).
-- **Stage:** Sprints 0–16 complete and verified. Next up: Sprint 17 (Rate Limiting & Supabase Secret-Key / RLS Lockdown).
+- **Stage:** Sprints 0–17 complete and locally verified. Sprint 17 adds rate limits, server-only Supabase key support, and a privacy trust signal.
 
 ## What's Done
 - **Sprints 0–6:** Express backend, single-source clinic profile, appointment diary with double-booking guard, browser voice call screen, clinic dashboard, white-label settings, and Vapi/Retell webhook stub.
@@ -41,8 +41,13 @@
   - `db.js`: Added `validateBookingSlot()` enforcing valid non-past `YYYY-MM-DD` dates and normalizing/validating times against `ALL_SLOTS` in both `createAppointment()` and `rescheduleAppointment()`.
   - `db.js`: Rescheduling an appointment now automatically resets `reminder_sent = false` so moved visits still receive a 24-hour reminder.
   - `server.js`: Updated `runReminders()` so `reminder_sent = true` is only marked when `delivery.status === 'sent'` (never in `preview-only` mode).
+- **Sprint 17 (Rate Limiting, Supabase Secret-Key Support & Privacy Trust Signal):**
+  - `server.js`: Added 15-minute per-IP limits: five failed staff logins and 15 call-log submissions, with `429` responses and `Retry-After`; successful login clears prior failures.
+  - `db.js`: Supabase configuration now prefers `SUPABASE_SECRET_KEY`, then `SUPABASE_SERVICE_ROLE_KEY`, before publishable/anon fallbacks. `.env.example` documents the server-only key.
+  - `public/index.html` + `public/styles.css`: Added the subtle “Staff-Protected Records • Encrypted Transit • Kenya DPA Ready” footer trust signal beside the storage badge.
+  - Verified locally with login threshold/reset tests, call-log cap tests, Supabase key-priority/fallback tests, and required JavaScript syntax checks.
 
 ## Next Steps
-- **Sprint 17 (Next — for GitHub Copilot):** Add rate limiting on `POST /api/auth/login` (5 failed tries -> `429`) and `POST /api/calls`, plus prefer `SUPABASE_SECRET_KEY` in `db.js` (Antigravity will apply the Supabase RLS lockdown SQL via MCP!).
-- **Sprint 18 (After Sprint 17):** Clinic operating workflow (`Checked In` / `No-Show` statuses, assigned doctor, and daily/monthly summary metrics).
+- **Sprint 18:** Clinic operating workflow (`Checked In` / `No-Show` statuses, assigned doctor, and daily/monthly summary metrics).
+- **Supabase production hardening:** Configure the server-only Supabase key in Vercel and apply the planned RLS lockdown before onboarding a real clinic.
 - **Before onboarding Client #1:** Rotate `STAFF_PASSWORD` and `GEMINI_API_KEY` in Vercel Environment Variables (and optionally add `AT_USERNAME`, `AT_API_KEY`, and `WEBHOOK_SECRET`).

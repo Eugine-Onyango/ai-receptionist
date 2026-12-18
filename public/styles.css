@@ -1729,6 +1729,18 @@ h1, h2, h3, h4 {
   font-weight: 600;
 }
 
+.footer-meta {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.footer-trust {
+  font-size: 0.68rem;
+  color: var(--muted);
+}
+
 /* ==========================================================================
    Sprint 14a: Appointments Table — Overflow Action Menu
    ========================================================================== */

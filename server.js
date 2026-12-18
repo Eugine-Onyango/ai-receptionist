@@ -22,8 +22,53 @@ const { getSmsMode, sendAutoSms } = require('./sms');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
+const rateLimitAttempts = new Map();
 
 let runtimeGeminiKey = process.env.GEMINI_API_KEY || '';
+
+function getClientIp(req) {
+  return req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.ip || 'unknown';
+}
+
+function getRecentRateLimitAttempts(key, now) {
+  const recent = (rateLimitAttempts.get(key) || []).filter(
+    (timestamp) => now - timestamp < RATE_LIMIT_WINDOW_MS
+  );
+  if (recent.length) rateLimitAttempts.set(key, recent);
+  else rateLimitAttempts.delete(key);
+  return recent;
+}
+
+function isRateLimited(req, res, action, limit, message) {
+  const now = Date.now();
+  const key = `${action}:${getClientIp(req)}`;
+  const attempts = getRecentRateLimitAttempts(key, now);
+  if (attempts.length < limit) return false;
+
+  const retryAfterSeconds = Math.max(
+    1,
+    Math.ceil((attempts[0] + RATE_LIMIT_WINDOW_MS - now) / 1000)
+  );
+  const retryAfterMinutes = Math.ceil(retryAfterSeconds / 60);
+  res.setHeader('Retry-After', String(retryAfterSeconds));
+  res.status(429).json({
+    error: `${message} Please try again in about ${retryAfterMinutes} minute${retryAfterMinutes === 1 ? '' : 's'}.`
+  });
+  return true;
+}
+
+function recordRateLimitAttempt(req, action) {
+  const now = Date.now();
+  const key = `${action}:${getClientIp(req)}`;
+  const attempts = getRecentRateLimitAttempts(key, now);
+  attempts.push(now);
+  rateLimitAttempts.set(key, attempts);
+}
+
+function clearRateLimitAttempts(req, action) {
+  rateLimitAttempts.delete(`${action}:${getClientIp(req)}`);
+}
 
 // --- Sprint 9: Staff Authentication (Stateless HMAC-SHA256 HttpOnly Cookie) ---
 const STAFF_PASSWORD = (process.env.STAFF_PASSWORD || 'amani2026').trim();
@@ -119,7 +164,7 @@ app.get('/api/health', wrap(async (req, res) => {
   res.json({
     status: 'ok',
     clinic: clinic.name,
-    sprint: '16',
+    sprint: '17',
     storageMode: getStorageMode(),
     smsMode: getSmsMode(),
     aiMode: runtimeGeminiKey ? 'gemini' : 'built-in',
@@ -155,10 +200,13 @@ app.get('/api/auth/me', (req, res) => {
 });
 
 app.post('/api/auth/login', (req, res) => {
+  if (isRateLimited(req, res, 'login', 5, 'Too many unsuccessful login attempts.')) return;
   const { password = '' } = req.body || {};
   if (!safeComparePasswords(password.trim(), STAFF_PASSWORD)) {
+    recordRateLimitAttempt(req, 'login');
     return res.status(401).json({ error: 'Incorrect staff password.' });
   }
+  clearRateLimitAttempts(req, 'login');
   const token = signSessionToken();
   setSessionCookie(res, token);
   res.json({ ok: true, authenticated: true });
@@ -213,6 +261,7 @@ app.post('/api/chat/reset', (req, res) => {
 });
 
 app.post('/api/calls', wrap(async (req, res) => {
+  if (isRateLimited(req, res, 'calls', 15, 'Too many call log submissions.')) return;
   const raw = req.body || {};
 
   // Validate and sanitise transcript: max 50 messages, each capped at 500 chars
@@ -234,6 +283,7 @@ app.post('/api/calls', wrap(async (req, res) => {
   const outcome = String(raw.outcome || '').slice(0, 100);
   const durationSeconds = Number(raw.durationSeconds) || 0;
 
+  recordRateLimitAttempt(req, 'calls');
   const log = await saveCallLog({ callerName, callerPhone, outcome, durationSeconds, summary, transcript });
   res.status(201).json({ ok: true, id: log.id });
 }));
