@@ -119,7 +119,7 @@ app.get('/api/health', wrap(async (req, res) => {
   res.json({
     status: 'ok',
     clinic: clinic.name,
-    sprint: '11',
+    sprint: '16',
     storageMode: getStorageMode(),
     smsMode: getSmsMode(),
     aiMode: runtimeGeminiKey ? 'gemini' : 'built-in',
@@ -410,11 +410,12 @@ async function runReminders() {
 
     const delivery = await sendAutoSms(apt.phone, body);
 
-    // Mark as sent whenever we actually attempted delivery (sent or preview-only)
-    if (delivery.status === 'sent' || delivery.status === 'preview-only') {
+    // Sprint 16: Only mark reminder_sent=true when a real SMS was actually delivered (never in preview-only mode!)
+    if (delivery.status === 'sent') {
       await markReminderSent(apt.id);
-      if (delivery.status === 'sent') sent++;
-      else previewOnly++;
+      sent++;
+    } else if (delivery.status === 'preview-only') {
+      previewOnly++;
     }
 
     results.push({

@@ -4,7 +4,7 @@
 - **Git Branch:** `main` (`https://github.com/Eugine-Onyango/ai-receptionist`)
 - **Live Production URL:** `https://ai-receptionist-phi-bay.vercel.app` (Public `200 OK` Patient Call View; Staff Dashboard & private APIs locked `401 Unauthorized` behind `STAFF_PASSWORD`).
 - **Database:** Supabase Postgres (`eu-central-1`, tables: `clinic_profiles`, `appointments`, `call_logs`, `urgent_alerts` with RLS + partial unique slot index; `appointments.reminder_sent` boolean column added).
-- **Stage:** Sprints 0–15 complete. Sprint 15 patient privacy and appointment identity checks are implemented and locally verified.
+- **Stage:** Sprints 0–16 complete and verified. Next up: Sprint 17 (Rate Limiting & Supabase Secret-Key / RLS Lockdown).
 
 ## What's Done
 - **Sprints 0–6:** Express backend, single-source clinic profile, appointment diary with double-booking guard, browser voice call screen, clinic dashboard, white-label settings, and Vapi/Retell webhook stub.
@@ -36,10 +36,13 @@
   - `db.js`: Appointment lookup now accepts exact active appointment IDs or an unambiguous match on the last six or more phone digits; names alone cannot authorize an action. String appointment IDs remain supported.
   - Updated the Reschedule demo chip with Mercy Wambui's `APT-1001` ID.
   - Verified locally that name-only requests are rejected, ID and phone requests work, Gemini context contains no fixture patient PII, and required JavaScript syntax checks pass.
+- **Sprint 16 (Kenya Timezone, Honest Reminders & Real Slot Validation):**
+  - `db.js`: Switched `getDateOffset()` to `Africa/Nairobi` (EAT, UTC+3) so dates never lag behind midnight–3 AM Kenyan time.
+  - `db.js`: Added `validateBookingSlot()` enforcing valid non-past `YYYY-MM-DD` dates and normalizing/validating times against `ALL_SLOTS` in both `createAppointment()` and `rescheduleAppointment()`.
+  - `db.js`: Rescheduling an appointment now automatically resets `reminder_sent = false` so moved visits still receive a 24-hour reminder.
+  - `server.js`: Updated `runReminders()` so `reminder_sent = true` is only marked when `delivery.status === 'sent'` (never in `preview-only` mode).
 
 ## Next Steps
-- **Before onboarding Client #1 (deferred until a real clinic signs up):**
-  1. Rotate/update `STAFF_PASSWORD` and `GEMINI_API_KEY` in Vercel Environment Variables (and optionally add `AT_USERNAME`, `AT_API_KEY`, and `WEBHOOK_SECRET`).
-  2. Switch `db.js` to use a server-only Supabase Secret Key and lock down public `anon` reads on `appointments`, `call_logs`, and `urgent_alerts` in Supabase RLS for strict medical privacy.
-- **Future separate sprints (not included in Sprint 15):** Kenya-local timezone handling, reliable reminder delivery status/retries, and public-route rate limiting.
-- **Optional:** Demo to local clinics and draft a LinkedIn showcase post.
+- **Sprint 17 (Next — for GitHub Copilot):** Add rate limiting on `POST /api/auth/login` (5 failed tries -> `429`) and `POST /api/calls`, plus prefer `SUPABASE_SECRET_KEY` in `db.js` (Antigravity will apply the Supabase RLS lockdown SQL via MCP!).
+- **Sprint 18 (After Sprint 17):** Clinic operating workflow (`Checked In` / `No-Show` statuses, assigned doctor, and daily/monthly summary metrics).
+- **Before onboarding Client #1:** Rotate `STAFF_PASSWORD` and `GEMINI_API_KEY` in Vercel Environment Variables (and optionally add `AT_USERNAME`, `AT_API_KEY`, and `WEBHOOK_SECRET`).

@@ -13,6 +13,7 @@ const DATA_DIR = IS_VERCEL ? os.tmpdir() : path.join(__dirname, 'data');
 const DB_PATH = path.join(DATA_DIR, 'clinic-db.json');
 
 const ALL_SLOTS = ['09:00 AM', '10:00 AM', '11:00 AM', '02:00 PM', '03:00 PM', '04:00 PM'];
+const CLINIC_TIMEZONE = 'Africa/Nairobi';
 
 function getSupabaseConfig() {
   const url = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
@@ -24,10 +25,54 @@ function getStorageMode() {
   return getSupabaseConfig() ? 'supabase' : 'local-json';
 }
 
+// Compute YYYY-MM-DD strictly in East Africa Time (Africa/Nairobi, UTC+3)
 function getDateOffset(offsetDays = 0) {
-  const d = new Date();
-  d.setDate(d.getDate() + offsetDays);
-  return d.toISOString().split('T')[0];
+  const nairobiToday = new Intl.DateTimeFormat('en-CA', {
+    timeZone: CLINIC_TIMEZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).format(new Date());
+  const [y, m, d] = nairobiToday.split('-').map(Number);
+  const shifted = new Date(Date.UTC(y, m - 1, d + offsetDays));
+  return shifted.toISOString().split('T')[0];
+}
+
+// Normalize & validate booking date and clinic slot time
+function validateBookingSlot(dateInput, timeInput) {
+  const date = String(dateInput || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    return { error: 'Please provide a valid date in YYYY-MM-DD format.' };
+  }
+  const [y, m, d] = date.split('-').map(Number);
+  const check = new Date(Date.UTC(y, m - 1, d));
+  if (check.getUTCFullYear() !== y || check.getUTCMonth() !== m - 1 || check.getUTCDate() !== d) {
+    return { error: `Sorry, ${date} is not a valid calendar date.` };
+  }
+  const todayNairobi = getDateOffset(0);
+  if (date < todayNairobi) {
+    return { error: `Sorry, ${date} is in the past. Please choose today (${todayNairobi}) or a future date.` };
+  }
+
+  // Normalize flexible inputs like "2pm", "2:00 pm", "02:00 PM" -> "02:00 PM"
+  const rawTime = String(timeInput || '').trim();
+  const match = rawTime.match(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm)$/i);
+  let normalizedTime = rawTime.toUpperCase();
+  if (match) {
+    const hh = String(parseInt(match[1], 10)).padStart(2, '0');
+    const mm = match[2] || '00';
+    const period = match[3].toUpperCase();
+    normalizedTime = `${hh}:${mm} ${period}`;
+  }
+
+  const matchedSlot = ALL_SLOTS.find((s) => s.toUpperCase() === normalizedTime);
+  if (!matchedSlot) {
+    return {
+      error: `Sorry, ${rawTime || 'that time'} is outside our clinic hours. Available slots are: ${ALL_SLOTS.join(', ')}.`
+    };
+  }
+
+  return { date, time: matchedSlot };
 }
 
 // --- Supabase REST Helper (uses Node native fetch, zero extra packages) ---
@@ -200,8 +245,10 @@ async function getAvailableSlots(dateStr) {
 }
 
 async function createAppointment(input) {
-  const date = input.date || getDateOffset(1);
-  const time = (input.time || '10:00 AM').trim();
+  const validated = validateBookingSlot(input.date || getDateOffset(1), input.time || '10:00 AM');
+  if (validated.error) return { error: validated.error };
+
+  const { date, time } = validated;
   const id = generateId('APT');
 
   if (getSupabaseConfig()) {
@@ -325,8 +372,11 @@ async function rescheduleAppointment(identity, newDate, newTime) {
     return { error: 'I could not verify that appointment. Please provide the exact Appointment ID or the phone number on the booking.' };
   }
 
-  const finalDate = newDate || target.date;
-  const finalTime = (newTime || target.time).trim();
+  const validated = validateBookingSlot(newDate || target.date, newTime || target.time);
+  if (validated.error) return { error: validated.error };
+
+  const finalDate = validated.date;
+  const finalTime = validated.time;
   const oldSlot = `${target.date} at ${target.time}`;
   const notes = `Rescheduled from ${oldSlot} via AI Voice Call`;
 
@@ -335,7 +385,7 @@ async function rescheduleAppointment(identity, newDate, newTime) {
       const rows = await sbFetch(`appointments?id=eq.${encodeURIComponent(target.id)}`, {
         method: 'PATCH',
         prefer: 'return=representation',
-        body: { date: finalDate, time: finalTime, notes }
+        body: { date: finalDate, time: finalTime, notes, reminder_sent: false }
       });
       return { appointment: mapAptFromRow(rows[0]) };
     } catch (err) {
@@ -359,6 +409,7 @@ async function rescheduleAppointment(identity, newDate, newTime) {
   realTarget.date = finalDate;
   realTarget.time = finalTime;
   realTarget.notes = notes;
+  realTarget.reminderSent = false;
   writeLocalDb(db);
   return { appointment: realTarget };
 }
@@ -548,9 +599,11 @@ async function markReminderSent(id) {
 }
 
 module.exports = {
+  ALL_SLOTS,
   getDb,
   getStorageMode,
   getDateOffset,
+  validateBookingSlot,
   getAvailableSlots,
   createAppointment,
   updateAppointmentStatus,
