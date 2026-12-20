@@ -3,8 +3,8 @@
 ## Current Status
 - **Git Branch:** `main` (`https://github.com/Eugine-Onyango/ai-receptionist`)
 - **Live Production URL:** `https://ai-receptionist-phi-bay.vercel.app` (Public `200 OK` Patient Call View; Staff Dashboard & private APIs locked `401 Unauthorized` behind `STAFF_PASSWORD`).
-- **Database:** Supabase Postgres (`eu-central-1`, tables: `clinic_profiles`, `appointments`, `call_logs`, `urgent_alerts` with RLS + partial unique slot index; `appointments.reminder_sent` boolean column added).
-- **Stage:** Sprints 0–19 complete. Sprint 19 is implemented and locally verified; it adds insurance and clinical notes plus a protected worklist export.
+- **Database:** Supabase Postgres (`eu-central-1`, tables: `clinic_profiles`, `appointments`, `call_logs`, `urgent_alerts` with locked-down RLS — zero public `anon` policies; server uses `SUPABASE_SECRET_KEY`).
+- **Stage:** Sprints 0–20 complete. Production RLS lockdown and server-only Supabase secret key are live.
 
 ## What's Done
 - **Sprints 0–6:** Express backend, single-source clinic profile, appointment diary with double-booking guard, browser voice call screen, clinic dashboard, white-label settings, and Vapi/Retell webhook stub.
@@ -57,7 +57,13 @@
   - `public/index.html` + `public/app.js` + `public/styles.css`: Added the compact Today CSV export button, insurance badge, and themed Notes & Insurance edit modal in the appointment action menu, with mobile table/header layout adjustments.
   - Verified local auth protection, CSV escaping/formula-injection handling, PATCH persistence and field limits, Supabase mapping, public response privacy, and required JavaScript syntax checks.
 
+- **Sprint 20 (Pre-Client #1 Security Lock-In — Supabase RLS Lockdown + Secret Key):**
+  - Added server-only `SUPABASE_SECRET_KEY` to Vercel Production and redeployed.
+  - Applied Supabase migration `lock_down_rls_policies` dropping all 13 `demo_*` permissive policies across `appointments`, `call_logs`, `clinic_profiles`, and `urgent_alerts` while keeping RLS enabled.
+  - Verified `pg_policies` in `public` is empty (`[]`) so direct public key access outside the Express server is completely blocked.
+
 ## Next Steps
-- **Before onboarding Client #1:**
-  1. Rotate `STAFF_PASSWORD` and `GEMINI_API_KEY` in Vercel Environment Variables (and optionally add `AT_USERNAME`, `AT_API_KEY`, and `WEBHOOK_SECRET`).
-  2. Configure `SUPABASE_SECRET_KEY` in Vercel and lock down public `anon` RLS policies on `appointments`, `call_logs`, and `urgent_alerts` in Supabase.
+- **When onboarding Client #1 (optional housekeeping):**
+  1. Rotate `STAFF_PASSWORD` (away from `amani2026`) and `GEMINI_API_KEY` in Vercel Environment Variables.
+  2. Optionally add `AT_USERNAME`, `AT_API_KEY` (live Kenyan SMS), and `WEBHOOK_SECRET` (Vapi/Retell phone number).
+  3. Rotate `SUPABASE_SECRET_KEY` in Supabase + Vercel since the initial test secret was shared in chat during setup.
