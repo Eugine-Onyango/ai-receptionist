@@ -4,7 +4,7 @@
 - **Git Branch:** `main` (`https://github.com/Eugine-Onyango/ai-receptionist`)
 - **Live Production URL:** `https://ai-receptionist-phi-bay.vercel.app` (Public `200 OK` Patient Call View; Staff Dashboard & private APIs locked `401 Unauthorized` behind `STAFF_PASSWORD`).
 - **Database:** Supabase Postgres (`eu-central-1`, tables: `clinic_profiles`, `appointments`, `call_logs`, `urgent_alerts` with locked-down RLS — zero public `anon` policies; server uses `SUPABASE_SECRET_KEY`).
-- **Stage:** Sprints 0–21 complete. Sprint 21 adds the interactive constellation/particle canvas and drifting ambient aurora background. Next up: GitHub Copilot for Sprint 22 (Frosted Glassmorphism Cards, Glow Borders & Elevation).
+- **Stage:** Sprints 0–22 complete. Sprint 22 adds translucent frosted-glass surfaces, luminous edges, and restrained hover polish in both themes.
 
 ## What's Done
 - **Sprints 0–6:** Express backend, single-source clinic profile, appointment diary with double-booking guard, browser voice call screen, clinic dashboard, white-label settings, and Vapi/Retell webhook stub.
@@ -65,12 +65,16 @@
 - **Sprint 21 (Interactive Particle Canvas & Ambient Aurora Background):**
   - `public/ambient.js`: Added lightweight HTML5 `<canvas>` constellation/particle background with soft connecting lines, subtle mouse-react glow, automatic Dark/Light theme re-tinting, mobile particle scaling, tab-visibility pause, and `prefers-reduced-motion` support.
   - `public/index.html` + `public/styles.css`: Added fixed `.ambient-bg` layer with 3 GPU-accelerated drifting `.aurora-orb` gradients and layered `.app-shell` cleanly above (`z-index: 1`). Zero new npm packages; `/api/tts` and all backend/security logic untouched.
+- **Sprint 22 (Frosted Glass Cards, Glow Borders & Elevation):**
+  - `public/styles.css`: Added theme-specific translucent glass surfaces, luminous border/highlight and elevation tokens, plus 14px backdrop blur for the header, navigation, cards, and modal panels.
+  - Polished active navigation, primary button hover/press feedback, and the brand badge shimmer. Added reduced-motion overrides for new interactions.
+  - Preserved the Sprint 21 ambient canvas/orbs and made no markup, backend, or authentication changes.
+  - Verified `node --check public/app.js`, `node --check public/ambient.js`, and `git diff --check`.
 
 ## Next Steps
-- **Visual Makeover Plan (Sprints 22–24):**
-  1. **Sprint 22 (GitHub Copilot):** Frosted glassmorphism cards (`backdrop-filter: blur(14px)`), luminous borders, active tab polish, and micro-glow button hovers across Light & Dark modes.
-  2. **Sprint 23 (Antigravity):** Hero Call Screen presence — layered radial aura + living voice orb around Grace's avatar, glass transcript bubbles, and interactive chip/slot pills.
-  3. **Sprint 24 (GitHub Copilot):** Dashboard polish — animated stat cards, glowing status dot badges, hover row highlights, and final mobile verification.
+- **Visual Makeover Plan (Sprints 23–24):**
+  1. **Sprint 23 (Antigravity):** Hero Call Screen presence — layered radial aura + living voice orb around Grace's avatar, glass transcript bubbles, and interactive chip/slot pills.
+  2. **Sprint 24 (GitHub Copilot):** Dashboard polish — animated stat cards, glowing status dot badges, hover row highlights, and final mobile verification.
 - **When onboarding Client #1 (housekeeping):**
   1. Rotate `STAFF_PASSWORD` (away from `amani2026`), `GEMINI_API_KEY`, and `SUPABASE_SECRET_KEY` (initial test secret was shared in chat during setup).
   2. Optionally add `AT_USERNAME`, `AT_API_KEY` (live Kenyan SMS), and `WEBHOOK_SECRET` (Vapi/Retell phone number).
