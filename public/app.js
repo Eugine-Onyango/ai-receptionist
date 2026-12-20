@@ -1537,6 +1537,7 @@ let speechSilenceTimer = null;
 let manualStopListening = false;
 let noSpeechRetries = 0;
 let capturedSpeech = '';
+let isHoldingOrb = false;
 
 function clearSpeechSilenceTimer() {
   if (speechSilenceTimer) {
@@ -1602,11 +1603,11 @@ function startListening({ isRetry = false } = {}) {
       voiceHintEl.textContent = `Hearing: "${preview}"`;
     }
 
-    // Only auto-send after a comfortable 1.6s pause once speech has actually started
+    // Only auto-send after a comfortable 1.6s pause (skip auto-send while holding the orb!)
     clearSpeechSilenceTimer();
-    if (capturedSpeech.trim()) {
+    if (capturedSpeech.trim() && !isHoldingOrb) {
       speechSilenceTimer = setTimeout(() => {
-        if (capturedSpeech.trim()) finalizeCapturedSpeech();
+        if (capturedSpeech.trim() && !isHoldingOrb) finalizeCapturedSpeech();
       }, 1600);
     }
   };
@@ -1853,6 +1854,49 @@ micBtn.addEventListener('click', () => {
   if (isListening) finalizeCapturedSpeech();
   else startListening();
 });
+
+// Push-to-Talk: Hold the Voice Orb to speak, release to send
+if (voiceRing) {
+  const beginOrbHold = (e) => {
+    if (!SpeechRecognition || (e.type === 'pointerdown' && e.button !== 0)) return;
+    e.preventDefault();
+    unlockAudioEngine();
+    isHoldingOrb = true;
+    voiceRing.classList.add('holding');
+    if (!isListening) {
+      startListening();
+    }
+    voiceHintEl.textContent = `Keep holding and speak — release to send to ${clinic?.receptionistName || 'Grace'}.`;
+  };
+
+  const endOrbHold = () => {
+    if (!isHoldingOrb) return;
+    isHoldingOrb = false;
+    voiceRing.classList.remove('holding');
+    // Small 250ms grace delay so the browser finishes the final syllable
+    setTimeout(() => {
+      if (!isHoldingOrb && isListening) {
+        finalizeCapturedSpeech();
+      }
+    }, 250);
+  };
+
+  voiceRing.addEventListener('pointerdown', beginOrbHold);
+  window.addEventListener('pointerup', endOrbHold);
+  window.addEventListener('pointercancel', endOrbHold);
+
+  // Keyboard support (hold Space or Enter while orb is focused)
+  voiceRing.addEventListener('keydown', (e) => {
+    if ((e.code === 'Space' || e.code === 'Enter') && !e.repeat) {
+      beginOrbHold(e);
+    }
+  });
+  voiceRing.addEventListener('keyup', (e) => {
+    if (e.code === 'Space' || e.code === 'Enter') {
+      endOrbHold();
+    }
+  });
+}
 
 textForm.addEventListener('submit', (e) => {
   e.preventDefault();
