@@ -207,6 +207,67 @@ body {
   }
 }
 
+/* Quick once-per-session 1.2s Sparkle Intro Splash */
+.intro-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 50% 42%, rgba(16, 185, 129, 0.16), var(--bg) 68%);
+  cursor: pointer;
+  opacity: 1;
+  transition: opacity 0.36s ease, transform 0.36s ease;
+}
+
+[data-theme="light"] .intro-splash {
+  background: radial-gradient(circle at 50% 42%, rgba(16, 185, 129, 0.14), #f8fafc 70%);
+}
+
+.intro-splash.is-leaving {
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(1.02);
+}
+
+.intro-splash-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+  animation: introPopIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.intro-tooth-badge {
+  width: 82px;
+  height: 82px;
+  border-radius: 22px;
+  background: linear-gradient(135deg, #10b981, #0ea5e9);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 18px 42px -12px rgba(16, 185, 129, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.28) inset;
+}
+
+.intro-title {
+  font-size: 1.38rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.intro-subtitle {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--accent-text);
+  letter-spacing: 0.01em;
+}
+
+@keyframes introPopIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.94); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
 .ambient-bg.ambient-off .aurora-orb {
   opacity: 0.14;
 }
