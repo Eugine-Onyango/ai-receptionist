@@ -25,20 +25,27 @@
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
-  <!-- Quick once-per-session 1.2s Sparkle Intro -->
+  <!-- Once-per-session Branded Intro Splash -->
   <div id="introSplash" class="intro-splash" role="presentation" aria-hidden="true">
     <div class="intro-splash-card">
-      <div class="intro-tooth-badge">
-        <svg viewBox="0 0 64 64" width="54" height="54" aria-hidden="true">
-          <path
-            d="M21 15c-6.5 0-9.5 6.2-8.2 13.8 1 6 3 10.6 4.4 16.2 1 4 3 6.2 5.4 5.5 2.4-.7 3.2-6.8 5.2-10.2 1.2-2 3-2 4.2-2s3 0 4.2 2c2 3.4 2.8 9.5 5.2 10.2 2.4.7 4.4-1.5 5.4-5.5 1.4-5.6 3.4-10.2 4.4-16.2C52.5 21.2 49.5 15 43 15c-4.3 0-6.8 2.8-11 2.8S25.3 15 21 15z"
-            fill="#ffffff"
-          />
-          <path d="M49 11l1.4 3.6L54 16l-3.6 1.4L49 21l-1.4-3.6L44 16l3.6-1.4L49 11z" fill="#fef08a" />
-        </svg>
+      <div class="intro-tooth-wrap">
+        <div class="intro-tooth-ring"></div>
+        <div class="intro-tooth-badge">
+          <svg viewBox="0 0 64 64" width="56" height="56" aria-hidden="true">
+            <path
+              d="M21 15c-6.5 0-9.5 6.2-8.2 13.8 1 6 3 10.6 4.4 16.2 1 4 3 6.2 5.4 5.5 2.4-.7 3.2-6.8 5.2-10.2 1.2-2 3-2 4.2-2s3 0 4.2 2c2 3.4 2.8 9.5 5.2 10.2 2.4.7 4.4-1.5 5.4-5.5 1.4-5.6 3.4-10.2 4.4-16.2C52.5 21.2 49.5 15 43 15c-4.3 0-6.8 2.8-11 2.8S25.3 15 21 15z"
+              fill="#ffffff"
+            />
+            <path d="M49 11l1.4 3.6L54 16l-3.6 1.4L49 21l-1.4-3.6L44 16l3.6-1.4L49 11z" fill="#fef08a" />
+          </svg>
+        </div>
       </div>
       <div class="intro-title">Amani Dental Care</div>
       <div class="intro-subtitle">Grace &bull; 24/7 AI Voice Receptionist</div>
+      <div class="intro-progress-track" aria-hidden="true">
+        <div class="intro-progress-bar"></div>
+      </div>
+      <div class="intro-skip-hint">Tap anywhere to skip</div>
     </div>
   </div>
   <script>
@@ -60,10 +67,10 @@
         if (closed) return;
         closed = true;
         el.classList.add('is-leaving');
-        setTimeout(function () { el.remove(); }, 380);
+        setTimeout(function () { el.remove(); }, 520);
       }
       el.addEventListener('click', closeSplash);
-      setTimeout(closeSplash, 1200);
+      setTimeout(closeSplash, 2600);
     })();
   </script>
 
