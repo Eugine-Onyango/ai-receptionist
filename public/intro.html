@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Amani Dental Care — Welcome</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: #080d1a;
+      color: #f8fafc;
+    }
+    body {
+      display: grid;
+      place-items: center;
+      background: radial-gradient(circle at 50% 42%, rgba(16, 185, 129, 0.2), rgba(14, 165, 233, 0.1) 38%, #080d1a 74%);
+      cursor: pointer;
+      transition: opacity 0.45s ease;
+    }
+    body.leaving { opacity: 0; }
+    .stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      text-align: center;
+      padding: 24px;
+      animation: popIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .tooth-wrap {
+      position: relative;
+      width: 120px;
+      height: 120px;
+      display: grid;
+      place-items: center;
+    }
+    .tooth-ring {
+      position: absolute;
+      inset: 0;
+      border-radius: 32px;
+      border: 1.5px solid rgba(56, 189, 248, 0.5);
+      animation: ringPulse 1.8s ease-out infinite;
+    }
+    .tooth-badge {
+      position: relative;
+      width: 90px;
+      height: 90px;
+      border-radius: 24px;
+      background: linear-gradient(135deg, #10b981, #0ea5e9);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 22px 50px -10px rgba(16, 185, 129, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.3) inset;
+      animation: floatY 2.2s ease-in-out infinite;
+    }
+    h1 {
+      font-size: 1.7rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .subtitle {
+      font-size: 0.94rem;
+      font-weight: 600;
+      color: #7dd3fc;
+    }
+    .track {
+      width: 210px;
+      height: 4px;
+      margin-top: 4px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.22);
+      overflow: hidden;
+    }
+    .bar {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #10b981, #38bdf8);
+      animation: fillBar 2.5s cubic-bezier(0.25, 0.8, 0.25, 1) forwards;
+    }
+    .hint {
+      font-size: 0.78rem;
+      color: #94a3b8;
+      margin-top: 4px;
+    }
+    @keyframes popIn {
+      from { opacity: 0; transform: translateY(14px) scale(0.94); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes floatY {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-6px); }
+    }
+    @keyframes ringPulse {
+      0% { transform: scale(0.92); opacity: 0.75; }
+      100% { transform: scale(1.24); opacity: 0; }
+    }
+    @keyframes fillBar {
+      from { width: 0%; }
+      to { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <div class="tooth-wrap">
+      <div class="tooth-ring"></div>
+      <div class="tooth-badge">
+        <svg viewBox="0 0 64 64" width="56" height="56" aria-hidden="true">
+          <path d="M21 15c-6.5 0-9.5 6.2-8.2 13.8 1 6 3 10.6 4.4 16.2 1 4 3 6.2 5.4 5.5 2.4-.7 3.2-6.8 5.2-10.2 1.2-2 3-2 4.2-2s3 0 4.2 2c2 3.4 2.8 9.5 5.2 10.2 2.4.7 4.4-1.5 5.4-5.5 1.4-5.6 3.4-10.2 4.4-16.2C52.5 21.2 49.5 15 43 15c-4.3 0-6.8 2.8-11 2.8S25.3 15 21 15z" fill="#ffffff"/>
+          <path d="M49 11l1.4 3.6L54 16l-3.6 1.4L49 21l-1.4-3.6L44 16l3.6-1.4L49 11z" fill="#fef08a"/>
+        </svg>
+      </div>
+    </div>
+    <h1>Amani Dental Care</h1>
+    <p class="subtitle">Grace &bull; 24/7 AI Voice Receptionist</p>
+    <div class="track"><div class="bar"></div></div>
+    <p class="hint">Tap anywhere to enter</p>
+  </div>
+  <script>
+    (function () {
+      var gone = false;
+      function enter() {
+        if (gone) return;
+        gone = true;
+        try { sessionStorage.setItem('amani-intro-seen', '1'); } catch (e) {}
+        document.body.classList.add('leaving');
+        setTimeout(function () { window.location.replace('/'); }, 420);
+      }
+      document.body.addEventListener('click', enter);
+      setTimeout(enter, 2650);
+    })();
+  </script>
+</body>
+</html>
