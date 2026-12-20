@@ -1533,55 +1533,147 @@ function speakText(text, onDone, forceSpeak = false) {
   }
 }
 
-function startListening() {
+let speechSilenceTimer = null;
+let manualStopListening = false;
+let noSpeechRetries = 0;
+let capturedSpeech = '';
+
+function clearSpeechSilenceTimer() {
+  if (speechSilenceTimer) {
+    clearTimeout(speechSilenceTimer);
+    speechSilenceTimer = null;
+  }
+}
+
+function finalizeCapturedSpeech() {
+  clearSpeechSilenceTimer();
+  const text = capturedSpeech.trim();
+  capturedSpeech = '';
+  noSpeechRetries = 0;
+  manualStopListening = true;
+  stopListening();
+  if (text) {
+    sendCallerMessage(text);
+  } else if (callActive) {
+    setCallState('idle', 'Tap to Speak when ready');
+  }
+}
+
+function startListening({ isRetry = false } = {}) {
   if (!SpeechRecognition || isListening) return;
-  stopAllSpeech();
+  if (!isRetry) {
+    stopAllSpeech();
+    noSpeechRetries = 0;
+    capturedSpeech = '';
+  }
+  manualStopListening = false;
+  clearSpeechSilenceTimer();
 
   recognition = new SpeechRecognition();
-  recognition.lang = 'en-KE';
-  recognition.interimResults = false;
+  recognition.lang = 'en-US';
+  recognition.continuous = true;
+  recognition.interimResults = true;
   recognition.maxAlternatives = 1;
 
   recognition.onstart = () => {
     isListening = true;
-    setMicLabel('Listening...');
+    setMicLabel('Stop & Send');
     setCallState('listening', 'Listening to you...');
-    voiceHintEl.textContent = `Speak clearly now — ${clinic?.receptionistName || 'Grace'} is listening.`;
+    voiceHintEl.textContent = `Take your time — ${clinic?.receptionistName || 'Grace'} is listening.`;
   };
 
   recognition.onresult = (event) => {
-    isListening = false;
-    setMicLabel('Tap to Speak');
-    const transcript = event.results[0][0].transcript;
-    if (transcript && transcript.trim()) {
-      sendCallerMessage(transcript.trim());
+    noSpeechRetries = 0;
+    let finalChunk = '';
+    let interimChunk = '';
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      const piece = event.results[i][0]?.transcript || '';
+      if (event.results[i].isFinal) {
+        finalChunk += piece + ' ';
+      } else {
+        interimChunk += piece;
+      }
+    }
+    if (finalChunk) {
+      capturedSpeech = `${capturedSpeech} ${finalChunk}`.replace(/\s+/g, ' ').trim();
+    }
+    const preview = `${capturedSpeech} ${interimChunk}`.trim();
+    if (preview) {
+      voiceHintEl.textContent = `Hearing: "${preview}"`;
+    }
+
+    // Only auto-send after a comfortable 1.6s pause once speech has actually started
+    clearSpeechSilenceTimer();
+    if (capturedSpeech.trim()) {
+      speechSilenceTimer = setTimeout(() => {
+        if (capturedSpeech.trim()) finalizeCapturedSpeech();
+      }, 1600);
     }
   };
 
   recognition.onerror = (event) => {
-    isListening = false;
-    setMicLabel('Tap to Speak');
-    if (event.error === 'not-allowed') {
+    if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+      manualStopListening = true;
+      isListening = false;
+      clearSpeechSilenceTimer();
+      setMicLabel('Tap to Speak');
       micWarningEl.textContent = 'Microphone permission was blocked. Allow mic access in your browser address bar, or type below.';
       micWarningEl.classList.remove('hidden');
-    } else if (callActive) {
-      setCallState('idle', 'Click "Tap to Speak" to continue');
+      return;
+    }
+    if (event.error === 'no-speech' && !manualStopListening && callActive && noSpeechRetries < 3) {
+      // Keep waiting silently instead of cutting the user off
+      return;
+    }
+    if (event.error !== 'aborted') {
+      isListening = false;
+      clearSpeechSilenceTimer();
+      setMicLabel('Tap to Speak');
+      if (callActive) {
+        setCallState('idle', 'Tap to Speak to continue');
+      }
     }
   };
 
   recognition.onend = () => {
     isListening = false;
+    clearSpeechSilenceTimer();
+    // If the user already spoke something, send it cleanly
+    if (capturedSpeech.trim()) {
+      const text = capturedSpeech.trim();
+      capturedSpeech = '';
+      noSpeechRetries = 0;
+      setMicLabel('Tap to Speak');
+      sendCallerMessage(text);
+      return;
+    }
+    // If the browser timed out before the user spoke, gently keep listening (up to 3 retries)
+    if (!manualStopListening && callActive && noSpeechRetries < 3) {
+      noSpeechRetries += 1;
+      setTimeout(() => {
+        if (!manualStopListening && callActive && !isListening) {
+          startListening({ isRetry: true });
+        }
+      }, 180);
+      return;
+    }
     setMicLabel('Tap to Speak');
+    if (callActive && !manualStopListening) {
+      setCallState('idle', 'Tap to Speak when ready');
+    }
   };
 
   try {
     recognition.start();
   } catch {
     isListening = false;
+    setMicLabel('Tap to Speak');
   }
 }
 
 function stopListening() {
+  manualStopListening = true;
+  clearSpeechSilenceTimer();
   if (recognition) {
     try {
       recognition.onend = null;
@@ -1758,7 +1850,7 @@ if (testAudioBtn) {
 
 micBtn.addEventListener('click', () => {
   unlockAudioEngine();
-  if (isListening) stopListening();
+  if (isListening) finalizeCapturedSpeech();
   else startListening();
 });
 
