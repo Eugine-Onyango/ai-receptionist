@@ -816,6 +816,26 @@
   <!-- Sprint 8.3: Floating Toast Notifications -->
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
+  <!-- Floating Background Effect Picker (CV_WEB style) -->
+  <div class="ambient-picker">
+    <div id="ambientPickerMenu" class="ambient-picker-menu hidden" role="menu" aria-label="Background Effects">
+      <p class="ambient-picker-title">Background Effect</p>
+      <button type="button" class="ambient-option" data-bg-mode="constellation" role="menuitem">Constellation</button>
+      <button type="button" class="ambient-option" data-bg-mode="dental" role="menuitem">Dental Sparkles</button>
+      <button type="button" class="ambient-option" data-bg-mode="bubbles" role="menuitem">Mint Bubbles</button>
+      <button type="button" class="ambient-option" data-bg-mode="off" role="menuitem">Off (Minimal)</button>
+    </div>
+    <button type="button" id="ambientPickerBtn" class="ambient-picker-btn" aria-label="Choose background effect" aria-expanded="false" title="Background Effects">
+      <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 2a10 10 0 1 0 10 10c0-1.66-1.34-3-3-3h-1.5a1.5 1.5 0 0 1 0-3H19a3 3 0 0 0 0-6h-7z"></path>
+        <circle cx="7.5" cy="10.5" r="1"></circle>
+        <circle cx="10.5" cy="6.5" r="1"></circle>
+        <circle cx="14.5" cy="6.5" r="1"></circle>
+        <circle cx="7.5" cy="14.5" r="1"></circle>
+      </svg>
+    </button>
+  </div>
+
   <script src="/ambient.js" defer></script>
   <script src="/app.js"></script>
 </body>
