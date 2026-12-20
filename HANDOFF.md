@@ -4,7 +4,7 @@
 - **Git Branch:** `main` (`https://github.com/Eugine-Onyango/ai-receptionist`)
 - **Live Production URL:** `https://ai-receptionist-phi-bay.vercel.app` (Public `200 OK` Patient Call View; Staff Dashboard & private APIs locked `401 Unauthorized` behind `STAFF_PASSWORD`).
 - **Database:** Supabase Postgres (`eu-central-1`, tables: `clinic_profiles`, `appointments`, `call_logs`, `urgent_alerts` with locked-down RLS — zero public `anon` policies; server uses `SUPABASE_SECRET_KEY`).
-- **Stage:** Sprints 0–23 complete. Sprint 23 upgrades the Live Voice Call screen with a layered radial aura, breathing idle orb, and rotating orbital halo. Next up: GitHub Copilot for Sprint 24 (Dashboard Polish, Animated Stat Cards & Final Motion Pass).
+- **Stage:** Sprints 0–24 complete. Sprints 21–24 deliver the visual makeover across the ambient background, frosted-glass surfaces, Live Voice Call screen, and staff dashboard.
 
 ## What's Done
 - **Sprints 0–6:** Express backend, single-source clinic profile, appointment diary with double-booking guard, browser voice call screen, clinic dashboard, white-label settings, and Vapi/Retell webhook stub.
@@ -70,11 +70,15 @@
   - Polished active navigation, primary button hover/press feedback, and the brand badge shimmer. Added reduced-motion overrides for new interactions.
   - Preserved the Sprint 21 ambient canvas/orbs and made no markup, backend, or authentication changes.
   - Verified `node --check public/app.js`, `node --check public/ambient.js`, and `git diff --check`.
+- **Sprint 23 (Live Voice Call Visual Makeover):** Added the layered radial aura, breathing idle orb, and rotating orbital halo around Grace's voice-call avatar.
+- **Sprint 24 (Dashboard Polish, Animated Stat Cards & Final Motion Pass):**
+  - `public/styles.css`: Added elevated, animated stat cards; table row hover/focus highlights; clearer workflow status badges with indicator dots; and hover polish for the operations summary.
+  - Tightened small-screen grid sizing so the dashboard stays within 320px and 390px viewports while the appointments table remains horizontally scrollable inside its wrapper.
+  - Added reduced-motion overrides for the new animations and transitions. Preserved the ambient canvas/orbs and Sprint 23 voice halo.
+  - Verified dashboard layout at 320px and 390px, the table's contained horizontal scroll, light-theme rendering, and reduced-motion behavior, alongside the required syntax and diff checks.
 
 ## Next Steps
-- **Visual Makeover Plan (Sprints 23–24):**
-  1. **Sprint 23 (Antigravity):** Hero Call Screen presence — layered radial aura + living voice orb around Grace's avatar, glass transcript bubbles, and interactive chip/slot pills.
-  2. **Sprint 24 (GitHub Copilot):** Dashboard polish — animated stat cards, glowing status dot badges, hover row highlights, and final mobile verification.
+- **Next:** Continue client onboarding and clinic-specific configuration; the Sprints 21–24 Visual Makeover is complete.
 - **When onboarding Client #1 (housekeeping):**
   1. Rotate `STAFF_PASSWORD` (away from `amani2026`), `GEMINI_API_KEY`, and `SUPABASE_SECRET_KEY` (initial test secret was shared in chat during setup).
   2. Optionally add `AT_USERNAME`, `AT_API_KEY` (live Kenyan SMS), and `WEBHOOK_SECRET` (Vapi/Retell phone number).

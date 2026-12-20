@@ -10,6 +10,7 @@
   --glass-surface: rgba(16, 23, 38, 0.76);
   --glass-border: rgba(148, 163, 184, 0.2);
   --glass-highlight: rgba(226, 242, 255, 0.2);
+  --table-row-hover: rgba(56, 189, 248, 0.065);
   --surface-soft: #1a2438;
   --surface-hover: #24324c;
   --surface-inset: #0b111e;
@@ -53,6 +54,7 @@
   --glass-surface: rgba(255, 255, 255, 0.78);
   --glass-border: rgba(100, 116, 139, 0.22);
   --glass-highlight: rgba(255, 255, 255, 0.96);
+  --table-row-hover: rgba(2, 132, 199, 0.055);
   --surface-soft: #f1f5f9;
   --surface-hover: #e2e8f0;
   --surface-inset: #f8fafc;
@@ -436,6 +438,10 @@ h1, h2, h3, h4 {
   .dashboard-grid,
   .settings-grid {
     grid-template-columns: 1fr !important;
+  }
+
+  .dashboard-grid > section {
+    min-width: 0;
   }
 }
 
@@ -1074,7 +1080,34 @@ h1, h2, h3, h4 {
   margin-bottom: 18px;
 }
 
-.stat-card { padding: 18px 20px; }
+.stat-card {
+  padding: 18px 20px;
+  border-color: var(--glass-border);
+  background: var(--glass-surface);
+  box-shadow: var(--shadow-card);
+  animation: statCardEnter 0.42s ease both;
+}
+
+.stat-card:nth-child(2) { animation-delay: 0.06s; }
+.stat-card:nth-child(3) { animation-delay: 0.12s; }
+.stat-card:nth-child(4) { animation-delay: 0.18s; }
+
+.stat-card::before {
+  left: 14px;
+  right: 14px;
+  background: linear-gradient(90deg, transparent, var(--primary-border), var(--accent-border), transparent);
+}
+
+.stat-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--accent-border);
+  box-shadow: var(--shadow-card-hover);
+}
+
+@keyframes statCardEnter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
 
 .stat-top {
   display: flex;
@@ -1123,6 +1156,16 @@ h1, h2, h3, h4 {
   vertical-align: top;
 }
 
+.data-table tbody tr {
+  transition: background-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.data-table tbody tr:hover,
+.data-table tbody tr:focus-within {
+  background: var(--table-row-hover);
+  box-shadow: inset 3px 0 var(--accent-border);
+}
+
 .data-table th {
   color: var(--muted);
   font-size: 0.74rem;
@@ -1148,16 +1191,44 @@ h1, h2, h3, h4 {
 }
 
 .status-badge {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: 0.73rem;
   font-weight: 700;
   padding: 3px 10px;
   border-radius: 999px;
 }
 
+.status-badge::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  flex: 0 0 6px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.82;
+}
+
 .status-Confirmed { background: var(--primary-soft); color: var(--primary-text); border: 1px solid var(--primary-border); }
 .status-Completed { background: var(--accent-soft); color: var(--accent-text); border: 1px solid var(--accent-border); }
 .status-Cancelled { background: var(--danger-soft); color: var(--danger-text); border: 1px solid var(--danger-border); }
+.status-Checked-In {
+  background: var(--warning-soft);
+  color: var(--warning-text);
+  border: 1px solid var(--warning-border);
+}
+
+.status-No-Show {
+  background: var(--danger-soft);
+  color: var(--danger-text);
+  border: 1px solid var(--danger-border);
+}
+
+.status-Confirmed::before,
+.status-Checked-In::before {
+  box-shadow: 0 0 7px currentColor;
+}
 
 .action-row { display: flex; gap: 6px; flex-wrap: wrap; }
 
@@ -1743,7 +1814,7 @@ h1, h2, h3, h4 {
   }
 
   .stats-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
   }
 
@@ -2072,30 +2143,53 @@ h1, h2, h3, h4 {
 
 /* Sprint 18: Clinic Operations Summary Strip, Workflow Statuses & Doctor Select */
 .ops-summary-strip {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 12px;
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: var(--glass-surface);
+  border: 1px solid var(--glass-border);
   border-radius: 15px;
   padding: 12px 16px;
   box-shadow: var(--shadow-card);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.ops-summary-strip::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 18px;
+  right: 18px;
+  height: 1px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, var(--glass-highlight), var(--primary-border), transparent);
+  pointer-events: none;
 }
 
 @media (max-width: 720px) {
   .ops-summary-strip {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 .ops-metric {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 2px;
   padding: 4px 8px;
   border-radius: 10px;
-  background: var(--surface-inset);
-  border: 1px solid var(--border);
+  background: var(--glass-surface);
+  border: 1px solid var(--glass-border);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.ops-metric:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent-border);
+  box-shadow: 0 8px 18px rgba(2, 132, 199, 0.08);
 }
 
 .ops-label {
@@ -2110,18 +2204,6 @@ h1, h2, h3, h4 {
   font-size: 1.15rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-}
-
-.status-Checked-In {
-  background: var(--warning-soft);
-  color: var(--warning-text);
-  border: 1px solid var(--warning-border);
-}
-
-.status-No-Show {
-  background: var(--surface-soft);
-  color: var(--danger-text);
-  border: 1px solid var(--danger-border);
 }
 
 .doctor-select {
@@ -2254,5 +2336,74 @@ h1, h2, h3, h4 {
   height: 1px;
   background: var(--border);
   margin: 3px 4px;
+}
+
+@media (max-width: 640px) {
+  .ops-summary-strip {
+    gap: 8px;
+    padding: 10px 12px;
+  }
+
+  .ops-metric {
+    min-width: 0;
+    padding: 6px 8px;
+  }
+
+  .ops-label {
+    font-size: 0.66rem;
+    line-height: 1.35;
+  }
+}
+
+@media (max-width: 380px) {
+  .stats-grid {
+    gap: 8px;
+  }
+
+  .stats-grid > .stat-card {
+    min-width: 0;
+  }
+
+  .stat-card {
+    padding: 12px;
+  }
+
+  .stat-top {
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .stat-label {
+    min-width: 0;
+    font-size: 0.66rem;
+    letter-spacing: 0.03em;
+  }
+
+  .stat-icon {
+    width: 30px;
+    height: 30px;
+    flex: 0 0 30px;
+  }
+
+  .stat-value {
+    font-size: 1.4rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stat-card {
+    animation: none;
+    transition: none;
+  }
+
+  .stat-card:hover,
+  .ops-metric:hover {
+    transform: none;
+  }
+
+  .ops-metric,
+  .data-table tbody tr {
+    transition: none;
+  }
 }
 
