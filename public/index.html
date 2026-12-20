@@ -3,6 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script>
+    (function () {
+      try {
+        var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (!reduced && sessionStorage.getItem('amani-intro-seen') !== '1') {
+          window.location.replace('/intro.html');
+        }
+      } catch (e) {}
+    })();
+  </script>
   <title>Amani Dental Care — AI Voice Receptionist</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="apple-touch-icon" href="/favicon.svg" />
