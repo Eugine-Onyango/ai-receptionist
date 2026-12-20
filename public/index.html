@@ -23,6 +23,14 @@
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
+  <!-- Sprint 21: Ambient Aurora Orbs + Interactive Constellation Canvas -->
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="aurora-orb aurora-orb-1"></div>
+    <div class="aurora-orb aurora-orb-2"></div>
+    <div class="aurora-orb aurora-orb-3"></div>
+    <canvas id="ambientCanvas"></canvas>
+  </div>
+
   <div class="app-shell">
     <header class="top-bar">
       <div class="brand">
@@ -808,6 +816,7 @@
   <!-- Sprint 8.3: Floating Toast Notifications -->
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
+  <script src="/ambient.js" defer></script>
   <script src="/app.js"></script>
 </body>
 </html>

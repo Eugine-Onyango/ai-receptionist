@@ -94,8 +94,107 @@ body {
   color: var(--text);
   min-height: 100vh;
   padding: 24px;
+  position: relative;
+  overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
   transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+/* ==========================================================================
+   Sprint 21: Ambient Aurora Gradient Orbs + Constellation Canvas Layer
+   ========================================================================== */
+.ambient-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+#ambientCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.aurora-orb {
+  position: absolute;
+  border-radius: 999px;
+  filter: blur(88px);
+  opacity: 0.42;
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+}
+
+[data-theme="light"] .aurora-orb {
+  opacity: 0.55;
+  filter: blur(96px);
+}
+
+.aurora-orb-1 {
+  width: 46vw;
+  height: 46vw;
+  max-width: 560px;
+  max-height: 560px;
+  top: -14%;
+  left: -10%;
+  background: radial-gradient(circle, rgba(16, 185, 129, 0.34), transparent 70%);
+  animation: auroraDriftA 22s ease-in-out infinite alternate;
+}
+
+.aurora-orb-2 {
+  width: 42vw;
+  height: 42vw;
+  max-width: 520px;
+  max-height: 520px;
+  top: 22%;
+  right: -12%;
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.28), transparent 70%);
+  animation: auroraDriftB 26s ease-in-out infinite alternate;
+}
+
+.aurora-orb-3 {
+  width: 38vw;
+  height: 38vw;
+  max-width: 460px;
+  max-height: 460px;
+  bottom: -16%;
+  left: 28%;
+  background: radial-gradient(circle, rgba(99, 102, 241, 0.20), transparent 70%);
+  animation: auroraDriftC 30s ease-in-out infinite alternate;
+}
+
+[data-theme="light"] .aurora-orb-1 {
+  background: radial-gradient(circle, rgba(16, 185, 129, 0.26), transparent 70%);
+}
+[data-theme="light"] .aurora-orb-2 {
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.28), transparent 70%);
+}
+[data-theme="light"] .aurora-orb-3 {
+  background: radial-gradient(circle, rgba(129, 140, 248, 0.18), transparent 70%);
+}
+
+@keyframes auroraDriftA {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(7vw, 6vh, 0) scale(1.08); }
+}
+
+@keyframes auroraDriftB {
+  0% { transform: translate3d(0, 0, 0) scale(1.04); }
+  100% { transform: translate3d(-8vw, 8vh, 0) scale(0.95); }
+}
+
+@keyframes auroraDriftC {
+  0% { transform: translate3d(0, 0, 0) scale(0.98); }
+  100% { transform: translate3d(-6vw, -7vh, 0) scale(1.1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aurora-orb {
+    animation: none;
+  }
 }
 
 h1, h2, h3, h4 {
@@ -119,6 +218,8 @@ h1, h2, h3, h4 {
 }
 
 .app-shell {
+  position: relative;
+  z-index: 1;
   max-width: 1180px;
   margin: 0 auto;
   display: flex;
