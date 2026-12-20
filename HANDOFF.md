@@ -4,7 +4,7 @@
 - **Git Branch:** `main` (`https://github.com/Eugine-Onyango/ai-receptionist`)
 - **Live Production URL:** `https://ai-receptionist-phi-bay.vercel.app` (Public `200 OK` Patient Call View; Staff Dashboard & private APIs locked `401 Unauthorized` behind `STAFF_PASSWORD`).
 - **Database:** Supabase Postgres (`eu-central-1`, tables: `clinic_profiles`, `appointments`, `call_logs`, `urgent_alerts` with locked-down RLS — zero public `anon` policies; server uses `SUPABASE_SECRET_KEY`).
-- **Stage:** Sprints 0–22 complete. Sprint 22 adds translucent frosted-glass surfaces, luminous edges, and restrained hover polish in both themes.
+- **Stage:** Sprints 0–23 complete. Sprint 23 upgrades the Live Voice Call screen with a layered radial aura, breathing idle orb, and rotating orbital halo. Next up: GitHub Copilot for Sprint 24 (Dashboard Polish, Animated Stat Cards & Final Motion Pass).
 
 ## What's Done
 - **Sprints 0–6:** Express backend, single-source clinic profile, appointment diary with double-booking guard, browser voice call screen, clinic dashboard, white-label settings, and Vapi/Retell webhook stub.
