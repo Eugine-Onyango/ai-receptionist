@@ -44,9 +44,18 @@ function getDateOffset(offsetDays = 0) {
   return shifted.toISOString().split('T')[0];
 }
 
+// Resolve relative date words ("today", "tomorrow") to YYYY-MM-DD in Nairobi time
+function normalizeDateInput(dateInput) {
+  const raw = String(dateInput || '').trim();
+  const lower = raw.toLowerCase();
+  if (!raw || lower === 'tomorrow') return getDateOffset(1);
+  if (lower === 'today') return getDateOffset(0);
+  return raw;
+}
+
 // Normalize & validate booking date and clinic slot time
 function validateBookingSlot(dateInput, timeInput) {
-  const date = String(dateInput || '').trim();
+  const date = normalizeDateInput(dateInput);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
     return { error: 'Please provide a valid date in YYYY-MM-DD format.' };
   }
@@ -60,15 +69,40 @@ function validateBookingSlot(dateInput, timeInput) {
     return { error: `Sorry, ${date} is in the past. Please choose today (${todayNairobi}) or a future date.` };
   }
 
-  // Normalize flexible inputs like "2pm", "2:00 pm", "02:00 PM" -> "02:00 PM"
+  // Normalize flexible inputs: "9 AM", "9 a.m.", "09:00", "14:00", "2pm", "2:00 pm", "9" -> "09:00 AM" / "02:00 PM"
   const rawTime = String(timeInput || '').trim();
-  const match = rawTime.match(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm)$/i);
-  let normalizedTime = rawTime.toUpperCase();
-  if (match) {
-    const hh = String(parseInt(match[1], 10)).padStart(2, '0');
-    const mm = match[2] || '00';
-    const period = match[3].toUpperCase();
+  const cleaned = rawTime.replace(/\./g, '').replace(/\s+/g, ' ').trim();
+  let normalizedTime = cleaned.toUpperCase();
+
+  const ampmMatch = cleaned.match(/^(\d{1,2})(?::(\d{2}))?(?::\d{2})?\s*(am|pm)$/i);
+  const h24Match = cleaned.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+  const bareHourMatch = cleaned.match(/^(\d{1,2})$/);
+
+  if (ampmMatch) {
+    const hh = String(parseInt(ampmMatch[1], 10)).padStart(2, '0');
+    const mm = ampmMatch[2] || '00';
+    const period = ampmMatch[3].toUpperCase();
     normalizedTime = `${hh}:${mm} ${period}`;
+  } else if (h24Match) {
+    let hour = parseInt(h24Match[1], 10);
+    const mm = h24Match[2];
+    if (hour >= 0 && hour <= 23) {
+      const period = hour >= 12 ? 'PM' : 'AM';
+      if (hour === 0) hour = 12;
+      else if (hour > 12) hour -= 12;
+      // Treat clinic afternoon hours 2:00, 3:00, 4:00 without AM/PM as PM
+      const finalPeriod = (hour >= 2 && hour <= 4 && period === 'AM') ? 'PM' : period;
+      normalizedTime = `${String(hour).padStart(2, '0')}:${mm} ${finalPeriod}`;
+    }
+  } else if (bareHourMatch) {
+    const hour = parseInt(bareHourMatch[1], 10);
+    if (hour >= 9 && hour <= 11) {
+      normalizedTime = `${String(hour).padStart(2, '0')}:00 AM`;
+    } else if (hour >= 2 && hour <= 4) {
+      normalizedTime = `${String(hour).padStart(2, '0')}:00 PM`;
+    } else if (hour >= 14 && hour <= 16) {
+      normalizedTime = `${String(hour - 12).padStart(2, '0')}:00 PM`;
+    }
   }
 
   const matchedSlot = ALL_SLOTS.find((s) => s.toUpperCase() === normalizedTime);
@@ -635,6 +669,7 @@ module.exports = {
   getDb,
   getStorageMode,
   getDateOffset,
+  normalizeDateInput,
   validateBookingSlot,
   getAvailableSlots,
   createAppointment,

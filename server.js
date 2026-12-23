@@ -6,6 +6,7 @@ const {
   getDb,
   getStorageMode,
   getDateOffset,
+  normalizeDateInput,
   getAvailableSlots,
   createAppointment,
   updateAppointment,
@@ -641,12 +642,13 @@ function verifyWebhookSecret(req, res) {
 app.post('/api/webhooks/check-slots', wrap(async (req, res) => {
   if (!verifyWebhookSecret(req, res)) return;
   const { provider, toolCallId, args } = parsePhoneToolRequest(req.body);
-  const date = (args.date || '').trim() || getDateOffset(1);
+  const today = getDateOffset(0);
+  const date = normalizeDateInput(args.date);
   const available = await getAvailableSlots(date);
   const { clinic } = await getDb();
   const message = available.length
-    ? `Open slots at ${clinic.name} on ${date} are: ${available.join(', ')}.`
-    : `Sorry, ${clinic.name} is fully booked on ${date}. Please check another day.`;
+    ? `Today is ${today} (Nairobi time). Open slots at ${clinic.name} on ${date} are: ${available.join(', ')}. Use exact date ${date} and exact time (e.g. ${available[0]}) when calling book_appointment.`
+    : `Today is ${today} (Nairobi time). Sorry, ${clinic.name} is fully booked on ${date}. Please check another day.`;
 
   return sendPhoneToolResponse(res, {
     provider,
