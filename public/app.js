@@ -1309,7 +1309,7 @@ Hours: ${c.hours || ''}
 Insurance: ${c.insurance || ''}
 Services & Prices:\n${services}
 
-Always call the check_slots tool before confirming a time. When offering open times, suggest ONLY 2 slots at a time (e.g., "We have 10 AM or 2 PM — which works better?") and only mention other times if asked. Call book_appointment once you collect service, date (YYYY-MM-DD), time, caller full name, and phone number.`;
+Always call the check_slots tool before confirming a time. When offering open times, suggest ONLY 2 slots at a time (e.g., "We have 10 AM or 2 PM — which works better?") and only mention other times if asked. Before calling book_appointment, ALWAYS read back the caller's full name, service, date, time, and phone number and wait for a clear "Yes" confirmation.`;
     copyTextWithToast(prompt, 'Vapi / Retell System Prompt');
   });
 }
