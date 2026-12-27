@@ -283,49 +283,7 @@ function switchTab(target) {
   const panel = document.getElementById(`tab-${target}`);
   if (panel) panel.classList.remove('hidden');
   if (target === 'dashboard' || target === 'settings') {
-    // Client Pitch Tool: Interactive Missed Calls ROI Calculator
-(function initRoiCalculator() {
-  const missedEl = document.getElementById('roiMissedSlider');
-  const convertEl = document.getElementById('roiConvertSlider');
-  const visitEl = document.getElementById('roiVisitSlider');
-  if (!missedEl || !convertEl || !visitEl) return;
-
-  const missedValEl = document.getElementById('roiMissedVal');
-  const convertValEl = document.getElementById('roiConvertVal');
-  const visitValEl = document.getElementById('roiVisitVal');
-  const lostBookingsEl = document.getElementById('roiLostBookings');
-  const monthlyLossEl = document.getElementById('roiMonthlyLoss');
-  const annualSavedEl = document.getElementById('roiAnnualSaved');
-  const paybackNoteEl = document.getElementById('roiPaybackNote');
-
-  const fmtKes = (n) => `KES ${Math.round(n).toLocaleString('en-KE')}`;
-
-  function updateRoi() {
-    const missedPerDay = Number(missedEl.value) || 3;
-    const convertPct = Number(convertEl.value) || 65;
-    const avgVisit = Number(visitEl.value) || 3500;
-
-    const monthlyVisits = Math.round(missedPerDay * 26 * (convertPct / 100));
-    const monthlyLoss = monthlyVisits * avgVisit;
-    const annualSaved = monthlyLoss * 12;
-    const breakEvenVisits = Math.max(1, Math.ceil(15000 / avgVisit));
-
-    missedValEl.textContent = `${missedPerDay} ${missedPerDay === 1 ? 'call' : 'calls'} / day`;
-    convertValEl.textContent = `${convertPct}%`;
-    visitValEl.textContent = fmtKes(avgVisit);
-    lostBookingsEl.textContent = `${monthlyVisits} visits`;
-    monthlyLossEl.textContent = fmtKes(monthlyLoss);
-    annualSavedEl.textContent = fmtKes(annualSaved);
-    paybackNoteEl.textContent = `Saving just ${breakEvenVisits} ${breakEvenVisits === 1 ? 'booking' : 'bookings'} pays for a KES 15,000/month plan — everything else is pure clinic profit.`;
-  }
-
-  missedEl.addEventListener('input', updateRoi);
-  convertEl.addEventListener('input', updateRoi);
-  visitEl.addEventListener('input', updateRoi);
-  updateRoi();
-})();
-
-loadState();
+    loadState();
   }
 }
 
@@ -434,49 +392,7 @@ if (staffLoginForm) {
       closeStaffModal();
       setStaffUiState(true);
       showToast('Staff desk unlocked! Clinic Dashboard & Settings are open.', 'success');
-      await // Client Pitch Tool: Interactive Missed Calls ROI Calculator
-(function initRoiCalculator() {
-  const missedEl = document.getElementById('roiMissedSlider');
-  const convertEl = document.getElementById('roiConvertSlider');
-  const visitEl = document.getElementById('roiVisitSlider');
-  if (!missedEl || !convertEl || !visitEl) return;
-
-  const missedValEl = document.getElementById('roiMissedVal');
-  const convertValEl = document.getElementById('roiConvertVal');
-  const visitValEl = document.getElementById('roiVisitVal');
-  const lostBookingsEl = document.getElementById('roiLostBookings');
-  const monthlyLossEl = document.getElementById('roiMonthlyLoss');
-  const annualSavedEl = document.getElementById('roiAnnualSaved');
-  const paybackNoteEl = document.getElementById('roiPaybackNote');
-
-  const fmtKes = (n) => `KES ${Math.round(n).toLocaleString('en-KE')}`;
-
-  function updateRoi() {
-    const missedPerDay = Number(missedEl.value) || 3;
-    const convertPct = Number(convertEl.value) || 65;
-    const avgVisit = Number(visitEl.value) || 3500;
-
-    const monthlyVisits = Math.round(missedPerDay * 26 * (convertPct / 100));
-    const monthlyLoss = monthlyVisits * avgVisit;
-    const annualSaved = monthlyLoss * 12;
-    const breakEvenVisits = Math.max(1, Math.ceil(15000 / avgVisit));
-
-    missedValEl.textContent = `${missedPerDay} ${missedPerDay === 1 ? 'call' : 'calls'} / day`;
-    convertValEl.textContent = `${convertPct}%`;
-    visitValEl.textContent = fmtKes(avgVisit);
-    lostBookingsEl.textContent = `${monthlyVisits} visits`;
-    monthlyLossEl.textContent = fmtKes(monthlyLoss);
-    annualSavedEl.textContent = fmtKes(annualSaved);
-    paybackNoteEl.textContent = `Saving just ${breakEvenVisits} ${breakEvenVisits === 1 ? 'booking' : 'bookings'} pays for a KES 15,000/month plan — everything else is pure clinic profit.`;
-  }
-
-  missedEl.addEventListener('input', updateRoi);
-  convertEl.addEventListener('input', updateRoi);
-  visitEl.addEventListener('input', updateRoi);
-  updateRoi();
-})();
-
-loadState();
+      await loadState();
       switchTab('dashboard');
     } else {
       const data = await res.json().catch(() => ({}));
@@ -892,49 +808,7 @@ if (appointmentNotesFormEl) {
       }
       closeAppointmentNotesModal();
       showToast(`Notes and insurance updated for ${id}.`, 'success');
-      await // Client Pitch Tool: Interactive Missed Calls ROI Calculator
-(function initRoiCalculator() {
-  const missedEl = document.getElementById('roiMissedSlider');
-  const convertEl = document.getElementById('roiConvertSlider');
-  const visitEl = document.getElementById('roiVisitSlider');
-  if (!missedEl || !convertEl || !visitEl) return;
-
-  const missedValEl = document.getElementById('roiMissedVal');
-  const convertValEl = document.getElementById('roiConvertVal');
-  const visitValEl = document.getElementById('roiVisitVal');
-  const lostBookingsEl = document.getElementById('roiLostBookings');
-  const monthlyLossEl = document.getElementById('roiMonthlyLoss');
-  const annualSavedEl = document.getElementById('roiAnnualSaved');
-  const paybackNoteEl = document.getElementById('roiPaybackNote');
-
-  const fmtKes = (n) => `KES ${Math.round(n).toLocaleString('en-KE')}`;
-
-  function updateRoi() {
-    const missedPerDay = Number(missedEl.value) || 3;
-    const convertPct = Number(convertEl.value) || 65;
-    const avgVisit = Number(visitEl.value) || 3500;
-
-    const monthlyVisits = Math.round(missedPerDay * 26 * (convertPct / 100));
-    const monthlyLoss = monthlyVisits * avgVisit;
-    const annualSaved = monthlyLoss * 12;
-    const breakEvenVisits = Math.max(1, Math.ceil(15000 / avgVisit));
-
-    missedValEl.textContent = `${missedPerDay} ${missedPerDay === 1 ? 'call' : 'calls'} / day`;
-    convertValEl.textContent = `${convertPct}%`;
-    visitValEl.textContent = fmtKes(avgVisit);
-    lostBookingsEl.textContent = `${monthlyVisits} visits`;
-    monthlyLossEl.textContent = fmtKes(monthlyLoss);
-    annualSavedEl.textContent = fmtKes(annualSaved);
-    paybackNoteEl.textContent = `Saving just ${breakEvenVisits} ${breakEvenVisits === 1 ? 'booking' : 'bookings'} pays for a KES 15,000/month plan — everything else is pure clinic profit.`;
-  }
-
-  missedEl.addEventListener('input', updateRoi);
-  convertEl.addEventListener('input', updateRoi);
-  visitEl.addEventListener('input', updateRoi);
-  updateRoi();
-})();
-
-loadState();
+      await loadState();
     } catch {
       showToast('Network error — could not save appointment details.', 'danger');
     } finally {
@@ -964,49 +838,7 @@ if (appointmentsTableBodyEl) {
     });
     if (res.ok) {
       showToast(assignedDoctor ? `Assigned ${assignedDoctor} to ${id}!` : `Cleared doctor assignment for ${id}.`, 'success');
-      // Client Pitch Tool: Interactive Missed Calls ROI Calculator
-(function initRoiCalculator() {
-  const missedEl = document.getElementById('roiMissedSlider');
-  const convertEl = document.getElementById('roiConvertSlider');
-  const visitEl = document.getElementById('roiVisitSlider');
-  if (!missedEl || !convertEl || !visitEl) return;
-
-  const missedValEl = document.getElementById('roiMissedVal');
-  const convertValEl = document.getElementById('roiConvertVal');
-  const visitValEl = document.getElementById('roiVisitVal');
-  const lostBookingsEl = document.getElementById('roiLostBookings');
-  const monthlyLossEl = document.getElementById('roiMonthlyLoss');
-  const annualSavedEl = document.getElementById('roiAnnualSaved');
-  const paybackNoteEl = document.getElementById('roiPaybackNote');
-
-  const fmtKes = (n) => `KES ${Math.round(n).toLocaleString('en-KE')}`;
-
-  function updateRoi() {
-    const missedPerDay = Number(missedEl.value) || 3;
-    const convertPct = Number(convertEl.value) || 65;
-    const avgVisit = Number(visitEl.value) || 3500;
-
-    const monthlyVisits = Math.round(missedPerDay * 26 * (convertPct / 100));
-    const monthlyLoss = monthlyVisits * avgVisit;
-    const annualSaved = monthlyLoss * 12;
-    const breakEvenVisits = Math.max(1, Math.ceil(15000 / avgVisit));
-
-    missedValEl.textContent = `${missedPerDay} ${missedPerDay === 1 ? 'call' : 'calls'} / day`;
-    convertValEl.textContent = `${convertPct}%`;
-    visitValEl.textContent = fmtKes(avgVisit);
-    lostBookingsEl.textContent = `${monthlyVisits} visits`;
-    monthlyLossEl.textContent = fmtKes(monthlyLoss);
-    annualSavedEl.textContent = fmtKes(annualSaved);
-    paybackNoteEl.textContent = `Saving just ${breakEvenVisits} ${breakEvenVisits === 1 ? 'booking' : 'bookings'} pays for a KES 15,000/month plan — everything else is pure clinic profit.`;
-  }
-
-  missedEl.addEventListener('input', updateRoi);
-  convertEl.addEventListener('input', updateRoi);
-  visitEl.addEventListener('input', updateRoi);
-  updateRoi();
-})();
-
-loadState();
+      loadState();
     } else {
       showToast('Could not update doctor assignment.', 'danger');
     }
@@ -1254,95 +1086,11 @@ appointmentsTableBodyEl.addEventListener('click', async (e) => {
     });
     showToast(`Appointment ${id} marked as ${act}!`, act === 'Cancelled' ? 'info' : 'success');
   }
-  // Client Pitch Tool: Interactive Missed Calls ROI Calculator
-(function initRoiCalculator() {
-  const missedEl = document.getElementById('roiMissedSlider');
-  const convertEl = document.getElementById('roiConvertSlider');
-  const visitEl = document.getElementById('roiVisitSlider');
-  if (!missedEl || !convertEl || !visitEl) return;
-
-  const missedValEl = document.getElementById('roiMissedVal');
-  const convertValEl = document.getElementById('roiConvertVal');
-  const visitValEl = document.getElementById('roiVisitVal');
-  const lostBookingsEl = document.getElementById('roiLostBookings');
-  const monthlyLossEl = document.getElementById('roiMonthlyLoss');
-  const annualSavedEl = document.getElementById('roiAnnualSaved');
-  const paybackNoteEl = document.getElementById('roiPaybackNote');
-
-  const fmtKes = (n) => `KES ${Math.round(n).toLocaleString('en-KE')}`;
-
-  function updateRoi() {
-    const missedPerDay = Number(missedEl.value) || 3;
-    const convertPct = Number(convertEl.value) || 65;
-    const avgVisit = Number(visitEl.value) || 3500;
-
-    const monthlyVisits = Math.round(missedPerDay * 26 * (convertPct / 100));
-    const monthlyLoss = monthlyVisits * avgVisit;
-    const annualSaved = monthlyLoss * 12;
-    const breakEvenVisits = Math.max(1, Math.ceil(15000 / avgVisit));
-
-    missedValEl.textContent = `${missedPerDay} ${missedPerDay === 1 ? 'call' : 'calls'} / day`;
-    convertValEl.textContent = `${convertPct}%`;
-    visitValEl.textContent = fmtKes(avgVisit);
-    lostBookingsEl.textContent = `${monthlyVisits} visits`;
-    monthlyLossEl.textContent = fmtKes(monthlyLoss);
-    annualSavedEl.textContent = fmtKes(annualSaved);
-    paybackNoteEl.textContent = `Saving just ${breakEvenVisits} ${breakEvenVisits === 1 ? 'booking' : 'bookings'} pays for a KES 15,000/month plan — everything else is pure clinic profit.`;
-  }
-
-  missedEl.addEventListener('input', updateRoi);
-  convertEl.addEventListener('input', updateRoi);
-  visitEl.addEventListener('input', updateRoi);
-  updateRoi();
-})();
-
-loadState();
+  loadState();
 });
 
 refreshDashBtn.addEventListener('click', async () => {
-  await // Client Pitch Tool: Interactive Missed Calls ROI Calculator
-(function initRoiCalculator() {
-  const missedEl = document.getElementById('roiMissedSlider');
-  const convertEl = document.getElementById('roiConvertSlider');
-  const visitEl = document.getElementById('roiVisitSlider');
-  if (!missedEl || !convertEl || !visitEl) return;
-
-  const missedValEl = document.getElementById('roiMissedVal');
-  const convertValEl = document.getElementById('roiConvertVal');
-  const visitValEl = document.getElementById('roiVisitVal');
-  const lostBookingsEl = document.getElementById('roiLostBookings');
-  const monthlyLossEl = document.getElementById('roiMonthlyLoss');
-  const annualSavedEl = document.getElementById('roiAnnualSaved');
-  const paybackNoteEl = document.getElementById('roiPaybackNote');
-
-  const fmtKes = (n) => `KES ${Math.round(n).toLocaleString('en-KE')}`;
-
-  function updateRoi() {
-    const missedPerDay = Number(missedEl.value) || 3;
-    const convertPct = Number(convertEl.value) || 65;
-    const avgVisit = Number(visitEl.value) || 3500;
-
-    const monthlyVisits = Math.round(missedPerDay * 26 * (convertPct / 100));
-    const monthlyLoss = monthlyVisits * avgVisit;
-    const annualSaved = monthlyLoss * 12;
-    const breakEvenVisits = Math.max(1, Math.ceil(15000 / avgVisit));
-
-    missedValEl.textContent = `${missedPerDay} ${missedPerDay === 1 ? 'call' : 'calls'} / day`;
-    convertValEl.textContent = `${convertPct}%`;
-    visitValEl.textContent = fmtKes(avgVisit);
-    lostBookingsEl.textContent = `${monthlyVisits} visits`;
-    monthlyLossEl.textContent = fmtKes(monthlyLoss);
-    annualSavedEl.textContent = fmtKes(annualSaved);
-    paybackNoteEl.textContent = `Saving just ${breakEvenVisits} ${breakEvenVisits === 1 ? 'booking' : 'bookings'} pays for a KES 15,000/month plan — everything else is pure clinic profit.`;
-  }
-
-  missedEl.addEventListener('input', updateRoi);
-  convertEl.addEventListener('input', updateRoi);
-  visitEl.addEventListener('input', updateRoi);
-  updateRoi();
-})();
-
-loadState();
+  await loadState();
   showToast('Clinic dashboard refreshed!', 'info');
 });
 
@@ -1370,49 +1118,7 @@ if (sendRemindersBtn) {
         } else {
           showToast(`Checked ${checked} appointment(s) for ${date} — no SMS sent (check SMS config).`, 'info');
         }
-        await // Client Pitch Tool: Interactive Missed Calls ROI Calculator
-(function initRoiCalculator() {
-  const missedEl = document.getElementById('roiMissedSlider');
-  const convertEl = document.getElementById('roiConvertSlider');
-  const visitEl = document.getElementById('roiVisitSlider');
-  if (!missedEl || !convertEl || !visitEl) return;
-
-  const missedValEl = document.getElementById('roiMissedVal');
-  const convertValEl = document.getElementById('roiConvertVal');
-  const visitValEl = document.getElementById('roiVisitVal');
-  const lostBookingsEl = document.getElementById('roiLostBookings');
-  const monthlyLossEl = document.getElementById('roiMonthlyLoss');
-  const annualSavedEl = document.getElementById('roiAnnualSaved');
-  const paybackNoteEl = document.getElementById('roiPaybackNote');
-
-  const fmtKes = (n) => `KES ${Math.round(n).toLocaleString('en-KE')}`;
-
-  function updateRoi() {
-    const missedPerDay = Number(missedEl.value) || 3;
-    const convertPct = Number(convertEl.value) || 65;
-    const avgVisit = Number(visitEl.value) || 3500;
-
-    const monthlyVisits = Math.round(missedPerDay * 26 * (convertPct / 100));
-    const monthlyLoss = monthlyVisits * avgVisit;
-    const annualSaved = monthlyLoss * 12;
-    const breakEvenVisits = Math.max(1, Math.ceil(15000 / avgVisit));
-
-    missedValEl.textContent = `${missedPerDay} ${missedPerDay === 1 ? 'call' : 'calls'} / day`;
-    convertValEl.textContent = `${convertPct}%`;
-    visitValEl.textContent = fmtKes(avgVisit);
-    lostBookingsEl.textContent = `${monthlyVisits} visits`;
-    monthlyLossEl.textContent = fmtKes(monthlyLoss);
-    annualSavedEl.textContent = fmtKes(annualSaved);
-    paybackNoteEl.textContent = `Saving just ${breakEvenVisits} ${breakEvenVisits === 1 ? 'booking' : 'bookings'} pays for a KES 15,000/month plan — everything else is pure clinic profit.`;
-  }
-
-  missedEl.addEventListener('input', updateRoi);
-  convertEl.addEventListener('input', updateRoi);
-  visitEl.addEventListener('input', updateRoi);
-  updateRoi();
-})();
-
-loadState();
+        await loadState();
       } else {
         showToast(data.error || 'Could not send reminders.', 'danger');
       }
@@ -1431,49 +1137,7 @@ urgentAlertsListEl.addEventListener('click', async (e) => {
   const id = btn.getAttribute('data-resolve-alert');
   await fetch(`/api/alerts/${encodeURIComponent(id)}/resolve`, { method: 'PATCH' });
   showToast(`Emergency alert ${id} marked as called back!`, 'success');
-  // Client Pitch Tool: Interactive Missed Calls ROI Calculator
-(function initRoiCalculator() {
-  const missedEl = document.getElementById('roiMissedSlider');
-  const convertEl = document.getElementById('roiConvertSlider');
-  const visitEl = document.getElementById('roiVisitSlider');
-  if (!missedEl || !convertEl || !visitEl) return;
-
-  const missedValEl = document.getElementById('roiMissedVal');
-  const convertValEl = document.getElementById('roiConvertVal');
-  const visitValEl = document.getElementById('roiVisitVal');
-  const lostBookingsEl = document.getElementById('roiLostBookings');
-  const monthlyLossEl = document.getElementById('roiMonthlyLoss');
-  const annualSavedEl = document.getElementById('roiAnnualSaved');
-  const paybackNoteEl = document.getElementById('roiPaybackNote');
-
-  const fmtKes = (n) => `KES ${Math.round(n).toLocaleString('en-KE')}`;
-
-  function updateRoi() {
-    const missedPerDay = Number(missedEl.value) || 3;
-    const convertPct = Number(convertEl.value) || 65;
-    const avgVisit = Number(visitEl.value) || 3500;
-
-    const monthlyVisits = Math.round(missedPerDay * 26 * (convertPct / 100));
-    const monthlyLoss = monthlyVisits * avgVisit;
-    const annualSaved = monthlyLoss * 12;
-    const breakEvenVisits = Math.max(1, Math.ceil(15000 / avgVisit));
-
-    missedValEl.textContent = `${missedPerDay} ${missedPerDay === 1 ? 'call' : 'calls'} / day`;
-    convertValEl.textContent = `${convertPct}%`;
-    visitValEl.textContent = fmtKes(avgVisit);
-    lostBookingsEl.textContent = `${monthlyVisits} visits`;
-    monthlyLossEl.textContent = fmtKes(monthlyLoss);
-    annualSavedEl.textContent = fmtKes(annualSaved);
-    paybackNoteEl.textContent = `Saving just ${breakEvenVisits} ${breakEvenVisits === 1 ? 'booking' : 'bookings'} pays for a KES 15,000/month plan — everything else is pure clinic profit.`;
-  }
-
-  missedEl.addEventListener('input', updateRoi);
-  convertEl.addEventListener('input', updateRoi);
-  visitEl.addEventListener('input', updateRoi);
-  updateRoi();
-})();
-
-loadState();
+  loadState();
 });
 
 // --- Settings Forms ---
@@ -1495,49 +1159,7 @@ clinicSettingsForm.addEventListener('submit', async (e) => {
   if (res.ok) {
     clinicSaveMsgEl.textContent = '';
     showToast(`Saved! ${setReceptionistNameEl.value.trim()} is updated for ${setClinicNameEl.value.trim()}.`, 'success');
-    await // Client Pitch Tool: Interactive Missed Calls ROI Calculator
-(function initRoiCalculator() {
-  const missedEl = document.getElementById('roiMissedSlider');
-  const convertEl = document.getElementById('roiConvertSlider');
-  const visitEl = document.getElementById('roiVisitSlider');
-  if (!missedEl || !convertEl || !visitEl) return;
-
-  const missedValEl = document.getElementById('roiMissedVal');
-  const convertValEl = document.getElementById('roiConvertVal');
-  const visitValEl = document.getElementById('roiVisitVal');
-  const lostBookingsEl = document.getElementById('roiLostBookings');
-  const monthlyLossEl = document.getElementById('roiMonthlyLoss');
-  const annualSavedEl = document.getElementById('roiAnnualSaved');
-  const paybackNoteEl = document.getElementById('roiPaybackNote');
-
-  const fmtKes = (n) => `KES ${Math.round(n).toLocaleString('en-KE')}`;
-
-  function updateRoi() {
-    const missedPerDay = Number(missedEl.value) || 3;
-    const convertPct = Number(convertEl.value) || 65;
-    const avgVisit = Number(visitEl.value) || 3500;
-
-    const monthlyVisits = Math.round(missedPerDay * 26 * (convertPct / 100));
-    const monthlyLoss = monthlyVisits * avgVisit;
-    const annualSaved = monthlyLoss * 12;
-    const breakEvenVisits = Math.max(1, Math.ceil(15000 / avgVisit));
-
-    missedValEl.textContent = `${missedPerDay} ${missedPerDay === 1 ? 'call' : 'calls'} / day`;
-    convertValEl.textContent = `${convertPct}%`;
-    visitValEl.textContent = fmtKes(avgVisit);
-    lostBookingsEl.textContent = `${monthlyVisits} visits`;
-    monthlyLossEl.textContent = fmtKes(monthlyLoss);
-    annualSavedEl.textContent = fmtKes(annualSaved);
-    paybackNoteEl.textContent = `Saving just ${breakEvenVisits} ${breakEvenVisits === 1 ? 'booking' : 'bookings'} pays for a KES 15,000/month plan — everything else is pure clinic profit.`;
-  }
-
-  missedEl.addEventListener('input', updateRoi);
-  convertEl.addEventListener('input', updateRoi);
-  visitEl.addEventListener('input', updateRoi);
-  updateRoi();
-})();
-
-loadState();
+    await loadState();
   } else {
     showToast('Could not save clinic settings.', 'danger');
   }
@@ -1559,49 +1181,7 @@ geminiForm.addEventListener('submit', async (e) => {
     geminiKeyInputEl.value = '';
     geminiSaveMsgEl.textContent = '';
     showToast('Gemini AI is now LIVE! Speak in English, Swahili, or Sheng.', 'success');
-    await // Client Pitch Tool: Interactive Missed Calls ROI Calculator
-(function initRoiCalculator() {
-  const missedEl = document.getElementById('roiMissedSlider');
-  const convertEl = document.getElementById('roiConvertSlider');
-  const visitEl = document.getElementById('roiVisitSlider');
-  if (!missedEl || !convertEl || !visitEl) return;
-
-  const missedValEl = document.getElementById('roiMissedVal');
-  const convertValEl = document.getElementById('roiConvertVal');
-  const visitValEl = document.getElementById('roiVisitVal');
-  const lostBookingsEl = document.getElementById('roiLostBookings');
-  const monthlyLossEl = document.getElementById('roiMonthlyLoss');
-  const annualSavedEl = document.getElementById('roiAnnualSaved');
-  const paybackNoteEl = document.getElementById('roiPaybackNote');
-
-  const fmtKes = (n) => `KES ${Math.round(n).toLocaleString('en-KE')}`;
-
-  function updateRoi() {
-    const missedPerDay = Number(missedEl.value) || 3;
-    const convertPct = Number(convertEl.value) || 65;
-    const avgVisit = Number(visitEl.value) || 3500;
-
-    const monthlyVisits = Math.round(missedPerDay * 26 * (convertPct / 100));
-    const monthlyLoss = monthlyVisits * avgVisit;
-    const annualSaved = monthlyLoss * 12;
-    const breakEvenVisits = Math.max(1, Math.ceil(15000 / avgVisit));
-
-    missedValEl.textContent = `${missedPerDay} ${missedPerDay === 1 ? 'call' : 'calls'} / day`;
-    convertValEl.textContent = `${convertPct}%`;
-    visitValEl.textContent = fmtKes(avgVisit);
-    lostBookingsEl.textContent = `${monthlyVisits} visits`;
-    monthlyLossEl.textContent = fmtKes(monthlyLoss);
-    annualSavedEl.textContent = fmtKes(annualSaved);
-    paybackNoteEl.textContent = `Saving just ${breakEvenVisits} ${breakEvenVisits === 1 ? 'booking' : 'bookings'} pays for a KES 15,000/month plan — everything else is pure clinic profit.`;
-  }
-
-  missedEl.addEventListener('input', updateRoi);
-  convertEl.addEventListener('input', updateRoi);
-  visitEl.addEventListener('input', updateRoi);
-  updateRoi();
-})();
-
-loadState();
+    await loadState();
   }
 });
 
@@ -1613,49 +1193,7 @@ clearGeminiBtn.addEventListener('click', async () => {
   });
   geminiSaveMsgEl.textContent = '';
   showToast('Switched to Built-in Smart Mode.', 'info');
-  await // Client Pitch Tool: Interactive Missed Calls ROI Calculator
-(function initRoiCalculator() {
-  const missedEl = document.getElementById('roiMissedSlider');
-  const convertEl = document.getElementById('roiConvertSlider');
-  const visitEl = document.getElementById('roiVisitSlider');
-  if (!missedEl || !convertEl || !visitEl) return;
-
-  const missedValEl = document.getElementById('roiMissedVal');
-  const convertValEl = document.getElementById('roiConvertVal');
-  const visitValEl = document.getElementById('roiVisitVal');
-  const lostBookingsEl = document.getElementById('roiLostBookings');
-  const monthlyLossEl = document.getElementById('roiMonthlyLoss');
-  const annualSavedEl = document.getElementById('roiAnnualSaved');
-  const paybackNoteEl = document.getElementById('roiPaybackNote');
-
-  const fmtKes = (n) => `KES ${Math.round(n).toLocaleString('en-KE')}`;
-
-  function updateRoi() {
-    const missedPerDay = Number(missedEl.value) || 3;
-    const convertPct = Number(convertEl.value) || 65;
-    const avgVisit = Number(visitEl.value) || 3500;
-
-    const monthlyVisits = Math.round(missedPerDay * 26 * (convertPct / 100));
-    const monthlyLoss = monthlyVisits * avgVisit;
-    const annualSaved = monthlyLoss * 12;
-    const breakEvenVisits = Math.max(1, Math.ceil(15000 / avgVisit));
-
-    missedValEl.textContent = `${missedPerDay} ${missedPerDay === 1 ? 'call' : 'calls'} / day`;
-    convertValEl.textContent = `${convertPct}%`;
-    visitValEl.textContent = fmtKes(avgVisit);
-    lostBookingsEl.textContent = `${monthlyVisits} visits`;
-    monthlyLossEl.textContent = fmtKes(monthlyLoss);
-    annualSavedEl.textContent = fmtKes(annualSaved);
-    paybackNoteEl.textContent = `Saving just ${breakEvenVisits} ${breakEvenVisits === 1 ? 'booking' : 'bookings'} pays for a KES 15,000/month plan — everything else is pure clinic profit.`;
-  }
-
-  missedEl.addEventListener('input', updateRoi);
-  convertEl.addEventListener('input', updateRoi);
-  visitEl.addEventListener('input', updateRoi);
-  updateRoi();
-})();
-
-loadState();
+  await loadState();
 });
 
 // Add a new service to clinic profile
@@ -1680,49 +1218,7 @@ addServiceForm.addEventListener('submit', async (e) => {
   newServicePriceEl.value = '';
   clinicSaveMsgEl.textContent = '';
   showToast(`Added "${addedName}" to live service list!`, 'success');
-  await // Client Pitch Tool: Interactive Missed Calls ROI Calculator
-(function initRoiCalculator() {
-  const missedEl = document.getElementById('roiMissedSlider');
-  const convertEl = document.getElementById('roiConvertSlider');
-  const visitEl = document.getElementById('roiVisitSlider');
-  if (!missedEl || !convertEl || !visitEl) return;
-
-  const missedValEl = document.getElementById('roiMissedVal');
-  const convertValEl = document.getElementById('roiConvertVal');
-  const visitValEl = document.getElementById('roiVisitVal');
-  const lostBookingsEl = document.getElementById('roiLostBookings');
-  const monthlyLossEl = document.getElementById('roiMonthlyLoss');
-  const annualSavedEl = document.getElementById('roiAnnualSaved');
-  const paybackNoteEl = document.getElementById('roiPaybackNote');
-
-  const fmtKes = (n) => `KES ${Math.round(n).toLocaleString('en-KE')}`;
-
-  function updateRoi() {
-    const missedPerDay = Number(missedEl.value) || 3;
-    const convertPct = Number(convertEl.value) || 65;
-    const avgVisit = Number(visitEl.value) || 3500;
-
-    const monthlyVisits = Math.round(missedPerDay * 26 * (convertPct / 100));
-    const monthlyLoss = monthlyVisits * avgVisit;
-    const annualSaved = monthlyLoss * 12;
-    const breakEvenVisits = Math.max(1, Math.ceil(15000 / avgVisit));
-
-    missedValEl.textContent = `${missedPerDay} ${missedPerDay === 1 ? 'call' : 'calls'} / day`;
-    convertValEl.textContent = `${convertPct}%`;
-    visitValEl.textContent = fmtKes(avgVisit);
-    lostBookingsEl.textContent = `${monthlyVisits} visits`;
-    monthlyLossEl.textContent = fmtKes(monthlyLoss);
-    annualSavedEl.textContent = fmtKes(annualSaved);
-    paybackNoteEl.textContent = `Saving just ${breakEvenVisits} ${breakEvenVisits === 1 ? 'booking' : 'bookings'} pays for a KES 15,000/month plan — everything else is pure clinic profit.`;
-  }
-
-  missedEl.addEventListener('input', updateRoi);
-  convertEl.addEventListener('input', updateRoi);
-  visitEl.addEventListener('input', updateRoi);
-  updateRoi();
-})();
-
-loadState();
+  await loadState();
 });
 
 // Remove a service from clinic profile
@@ -1738,49 +1234,7 @@ servicesPreviewListEl.addEventListener('click', async (e) => {
     body: JSON.stringify({ services: updatedServices })
   });
   showToast(`Removed "${removed?.name || 'service'}" from list.`, 'info');
-  await // Client Pitch Tool: Interactive Missed Calls ROI Calculator
-(function initRoiCalculator() {
-  const missedEl = document.getElementById('roiMissedSlider');
-  const convertEl = document.getElementById('roiConvertSlider');
-  const visitEl = document.getElementById('roiVisitSlider');
-  if (!missedEl || !convertEl || !visitEl) return;
-
-  const missedValEl = document.getElementById('roiMissedVal');
-  const convertValEl = document.getElementById('roiConvertVal');
-  const visitValEl = document.getElementById('roiVisitVal');
-  const lostBookingsEl = document.getElementById('roiLostBookings');
-  const monthlyLossEl = document.getElementById('roiMonthlyLoss');
-  const annualSavedEl = document.getElementById('roiAnnualSaved');
-  const paybackNoteEl = document.getElementById('roiPaybackNote');
-
-  const fmtKes = (n) => `KES ${Math.round(n).toLocaleString('en-KE')}`;
-
-  function updateRoi() {
-    const missedPerDay = Number(missedEl.value) || 3;
-    const convertPct = Number(convertEl.value) || 65;
-    const avgVisit = Number(visitEl.value) || 3500;
-
-    const monthlyVisits = Math.round(missedPerDay * 26 * (convertPct / 100));
-    const monthlyLoss = monthlyVisits * avgVisit;
-    const annualSaved = monthlyLoss * 12;
-    const breakEvenVisits = Math.max(1, Math.ceil(15000 / avgVisit));
-
-    missedValEl.textContent = `${missedPerDay} ${missedPerDay === 1 ? 'call' : 'calls'} / day`;
-    convertValEl.textContent = `${convertPct}%`;
-    visitValEl.textContent = fmtKes(avgVisit);
-    lostBookingsEl.textContent = `${monthlyVisits} visits`;
-    monthlyLossEl.textContent = fmtKes(monthlyLoss);
-    annualSavedEl.textContent = fmtKes(annualSaved);
-    paybackNoteEl.textContent = `Saving just ${breakEvenVisits} ${breakEvenVisits === 1 ? 'booking' : 'bookings'} pays for a KES 15,000/month plan — everything else is pure clinic profit.`;
-  }
-
-  missedEl.addEventListener('input', updateRoi);
-  convertEl.addEventListener('input', updateRoi);
-  visitEl.addEventListener('input', updateRoi);
-  updateRoi();
-})();
-
-loadState();
+  await loadState();
 });
 
 // Apply 1-click Industry Pitch Preset
@@ -1797,49 +1251,7 @@ document.querySelectorAll('button[data-preset]').forEach((btn) => {
     if (res.ok) {
       presetSaveMsgEl.textContent = '';
       showToast(`Switched to ${preset.name} (${preset.receptionistName} is ready)!`, 'success');
-      await // Client Pitch Tool: Interactive Missed Calls ROI Calculator
-(function initRoiCalculator() {
-  const missedEl = document.getElementById('roiMissedSlider');
-  const convertEl = document.getElementById('roiConvertSlider');
-  const visitEl = document.getElementById('roiVisitSlider');
-  if (!missedEl || !convertEl || !visitEl) return;
-
-  const missedValEl = document.getElementById('roiMissedVal');
-  const convertValEl = document.getElementById('roiConvertVal');
-  const visitValEl = document.getElementById('roiVisitVal');
-  const lostBookingsEl = document.getElementById('roiLostBookings');
-  const monthlyLossEl = document.getElementById('roiMonthlyLoss');
-  const annualSavedEl = document.getElementById('roiAnnualSaved');
-  const paybackNoteEl = document.getElementById('roiPaybackNote');
-
-  const fmtKes = (n) => `KES ${Math.round(n).toLocaleString('en-KE')}`;
-
-  function updateRoi() {
-    const missedPerDay = Number(missedEl.value) || 3;
-    const convertPct = Number(convertEl.value) || 65;
-    const avgVisit = Number(visitEl.value) || 3500;
-
-    const monthlyVisits = Math.round(missedPerDay * 26 * (convertPct / 100));
-    const monthlyLoss = monthlyVisits * avgVisit;
-    const annualSaved = monthlyLoss * 12;
-    const breakEvenVisits = Math.max(1, Math.ceil(15000 / avgVisit));
-
-    missedValEl.textContent = `${missedPerDay} ${missedPerDay === 1 ? 'call' : 'calls'} / day`;
-    convertValEl.textContent = `${convertPct}%`;
-    visitValEl.textContent = fmtKes(avgVisit);
-    lostBookingsEl.textContent = `${monthlyVisits} visits`;
-    monthlyLossEl.textContent = fmtKes(monthlyLoss);
-    annualSavedEl.textContent = fmtKes(annualSaved);
-    paybackNoteEl.textContent = `Saving just ${breakEvenVisits} ${breakEvenVisits === 1 ? 'booking' : 'bookings'} pays for a KES 15,000/month plan — everything else is pure clinic profit.`;
-  }
-
-  missedEl.addEventListener('input', updateRoi);
-  convertEl.addEventListener('input', updateRoi);
-  visitEl.addEventListener('input', updateRoi);
-  updateRoi();
-})();
-
-loadState();
+      await loadState();
     }
   });
 });
@@ -2301,49 +1713,7 @@ async function sendCallerMessage(message) {
         `${data.urgentAlert.id} — ${data.urgentAlert.callerName} (${data.urgentAlert.phone}): "${data.urgentAlert.symptom}"`;
       urgentCallBannerEl.classList.remove('hidden');
       showToast('URGENT dental alert sent to dentist on duty!', 'danger');
-      // Client Pitch Tool: Interactive Missed Calls ROI Calculator
-(function initRoiCalculator() {
-  const missedEl = document.getElementById('roiMissedSlider');
-  const convertEl = document.getElementById('roiConvertSlider');
-  const visitEl = document.getElementById('roiVisitSlider');
-  if (!missedEl || !convertEl || !visitEl) return;
-
-  const missedValEl = document.getElementById('roiMissedVal');
-  const convertValEl = document.getElementById('roiConvertVal');
-  const visitValEl = document.getElementById('roiVisitVal');
-  const lostBookingsEl = document.getElementById('roiLostBookings');
-  const monthlyLossEl = document.getElementById('roiMonthlyLoss');
-  const annualSavedEl = document.getElementById('roiAnnualSaved');
-  const paybackNoteEl = document.getElementById('roiPaybackNote');
-
-  const fmtKes = (n) => `KES ${Math.round(n).toLocaleString('en-KE')}`;
-
-  function updateRoi() {
-    const missedPerDay = Number(missedEl.value) || 3;
-    const convertPct = Number(convertEl.value) || 65;
-    const avgVisit = Number(visitEl.value) || 3500;
-
-    const monthlyVisits = Math.round(missedPerDay * 26 * (convertPct / 100));
-    const monthlyLoss = monthlyVisits * avgVisit;
-    const annualSaved = monthlyLoss * 12;
-    const breakEvenVisits = Math.max(1, Math.ceil(15000 / avgVisit));
-
-    missedValEl.textContent = `${missedPerDay} ${missedPerDay === 1 ? 'call' : 'calls'} / day`;
-    convertValEl.textContent = `${convertPct}%`;
-    visitValEl.textContent = fmtKes(avgVisit);
-    lostBookingsEl.textContent = `${monthlyVisits} visits`;
-    monthlyLossEl.textContent = fmtKes(monthlyLoss);
-    annualSavedEl.textContent = fmtKes(annualSaved);
-    paybackNoteEl.textContent = `Saving just ${breakEvenVisits} ${breakEvenVisits === 1 ? 'booking' : 'bookings'} pays for a KES 15,000/month plan — everything else is pure clinic profit.`;
-  }
-
-  missedEl.addEventListener('input', updateRoi);
-  convertEl.addEventListener('input', updateRoi);
-  visitEl.addEventListener('input', updateRoi);
-  updateRoi();
-})();
-
-loadState();
+      loadState();
     }
 
     if (data.appointment) {
@@ -2373,49 +1743,7 @@ loadState();
         bannerWhatsappBtn.href = buildWhatsAppLink(data.appointment.phone, smsMsg);
       }
       bookingBannerEl.classList.remove('hidden');
-      // Client Pitch Tool: Interactive Missed Calls ROI Calculator
-(function initRoiCalculator() {
-  const missedEl = document.getElementById('roiMissedSlider');
-  const convertEl = document.getElementById('roiConvertSlider');
-  const visitEl = document.getElementById('roiVisitSlider');
-  if (!missedEl || !convertEl || !visitEl) return;
-
-  const missedValEl = document.getElementById('roiMissedVal');
-  const convertValEl = document.getElementById('roiConvertVal');
-  const visitValEl = document.getElementById('roiVisitVal');
-  const lostBookingsEl = document.getElementById('roiLostBookings');
-  const monthlyLossEl = document.getElementById('roiMonthlyLoss');
-  const annualSavedEl = document.getElementById('roiAnnualSaved');
-  const paybackNoteEl = document.getElementById('roiPaybackNote');
-
-  const fmtKes = (n) => `KES ${Math.round(n).toLocaleString('en-KE')}`;
-
-  function updateRoi() {
-    const missedPerDay = Number(missedEl.value) || 3;
-    const convertPct = Number(convertEl.value) || 65;
-    const avgVisit = Number(visitEl.value) || 3500;
-
-    const monthlyVisits = Math.round(missedPerDay * 26 * (convertPct / 100));
-    const monthlyLoss = monthlyVisits * avgVisit;
-    const annualSaved = monthlyLoss * 12;
-    const breakEvenVisits = Math.max(1, Math.ceil(15000 / avgVisit));
-
-    missedValEl.textContent = `${missedPerDay} ${missedPerDay === 1 ? 'call' : 'calls'} / day`;
-    convertValEl.textContent = `${convertPct}%`;
-    visitValEl.textContent = fmtKes(avgVisit);
-    lostBookingsEl.textContent = `${monthlyVisits} visits`;
-    monthlyLossEl.textContent = fmtKes(monthlyLoss);
-    annualSavedEl.textContent = fmtKes(annualSaved);
-    paybackNoteEl.textContent = `Saving just ${breakEvenVisits} ${breakEvenVisits === 1 ? 'booking' : 'bookings'} pays for a KES 15,000/month plan — everything else is pure clinic profit.`;
-  }
-
-  missedEl.addEventListener('input', updateRoi);
-  convertEl.addEventListener('input', updateRoi);
-  visitEl.addEventListener('input', updateRoi);
-  updateRoi();
-})();
-
-loadState(); // Immediately refresh Clinic Dashboard counts & table!
+      loadState(); // Immediately refresh Clinic Dashboard counts & table!
     }
 
     speakText(reply, () => {
@@ -2493,49 +1821,7 @@ async function endCall() {
           transcript: history
         })
       });
-      // Client Pitch Tool: Interactive Missed Calls ROI Calculator
-(function initRoiCalculator() {
-  const missedEl = document.getElementById('roiMissedSlider');
-  const convertEl = document.getElementById('roiConvertSlider');
-  const visitEl = document.getElementById('roiVisitSlider');
-  if (!missedEl || !convertEl || !visitEl) return;
-
-  const missedValEl = document.getElementById('roiMissedVal');
-  const convertValEl = document.getElementById('roiConvertVal');
-  const visitValEl = document.getElementById('roiVisitVal');
-  const lostBookingsEl = document.getElementById('roiLostBookings');
-  const monthlyLossEl = document.getElementById('roiMonthlyLoss');
-  const annualSavedEl = document.getElementById('roiAnnualSaved');
-  const paybackNoteEl = document.getElementById('roiPaybackNote');
-
-  const fmtKes = (n) => `KES ${Math.round(n).toLocaleString('en-KE')}`;
-
-  function updateRoi() {
-    const missedPerDay = Number(missedEl.value) || 3;
-    const convertPct = Number(convertEl.value) || 65;
-    const avgVisit = Number(visitEl.value) || 3500;
-
-    const monthlyVisits = Math.round(missedPerDay * 26 * (convertPct / 100));
-    const monthlyLoss = monthlyVisits * avgVisit;
-    const annualSaved = monthlyLoss * 12;
-    const breakEvenVisits = Math.max(1, Math.ceil(15000 / avgVisit));
-
-    missedValEl.textContent = `${missedPerDay} ${missedPerDay === 1 ? 'call' : 'calls'} / day`;
-    convertValEl.textContent = `${convertPct}%`;
-    visitValEl.textContent = fmtKes(avgVisit);
-    lostBookingsEl.textContent = `${monthlyVisits} visits`;
-    monthlyLossEl.textContent = fmtKes(monthlyLoss);
-    annualSavedEl.textContent = fmtKes(annualSaved);
-    paybackNoteEl.textContent = `Saving just ${breakEvenVisits} ${breakEvenVisits === 1 ? 'booking' : 'bookings'} pays for a KES 15,000/month plan — everything else is pure clinic profit.`;
-  }
-
-  missedEl.addEventListener('input', updateRoi);
-  convertEl.addEventListener('input', updateRoi);
-  visitEl.addEventListener('input', updateRoi);
-  updateRoi();
-})();
-
-loadState();
+      loadState();
     } catch {
       // ignore logging error
     }
