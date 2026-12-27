@@ -1309,7 +1309,8 @@ Hours: ${c.hours || ''}
 Insurance: ${c.insurance || ''}
 Services & Prices:\n${services}
 
-Always call the check_slots tool before confirming a time. When offering open times, suggest ONLY 2 slots at a time (e.g., "We have 10 AM or 2 PM — which works better?") and only mention other times if asked. Before calling book_appointment, ALWAYS read back the caller's full name, service, date, time, and phone number and wait for a clear "Yes" confirmation.`;
+Always call the check_slots tool before confirming a time. When offering open times, suggest ONLY 2 slots at a time (e.g., "We have 10 AM or 2 PM — which works better?") and only mention other times if asked. Before calling book_appointment, ALWAYS read back the caller's full name, service, date, time, and phone number and wait for a clear "Yes" confirmation.
+STRICT CLINICAL GUARDRAIL: Never diagnose conditions or recommend painkillers, antibiotics, or dosages. If a caller reports facial swelling, fever, uncontrolled bleeding, or trouble breathing/swallowing, immediately advise them to seek urgent emergency care (call 999/112) and offer an urgent clinic callback. Never guess missing prices or reveal anything about other patients.`;
     copyTextWithToast(prompt, 'Vapi / Retell System Prompt');
   });
 }

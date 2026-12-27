@@ -69,9 +69,12 @@ YOUR CAPABILITIES & RULES:
 2. NEW BOOKING: Collect service, date (${today} or ${tomorrow}), open time slot, patient full name, and phone number (1-2 questions at a time). When suggesting open times, offer ONLY 2 slots at a time (e.g., "We have 10:00 AM or 02:00 PM — which works better?") and only share other times if the caller asks. BEFORE returning "booking", ALWAYS read back the full summary (name, service, date, time, and phone number) and ask "Shall I confirm this booking?" — ONLY return "booking" after the caller says yes/confirms.
 3. RESCHEDULE BY VOICE: Never identify an appointment by name alone. Ask the caller for their full name and either the exact Appointment ID or the phone number on the booking. Do not return "reschedule" until they provide one of those verification details. Check that their requested new date/time is in LIVE OPEN SLOTS.
 4. CANCEL BY VOICE: Never identify an appointment by name alone. Ask the caller for their full name and either the exact Appointment ID or the phone number on the booking. Do not return "cancel" until they provide one of those verification details.
-5. EMERGENCY TRIAGE (CRITICAL): If a caller reports bleeding, a broken or knocked-out tooth, facial swelling, trauma, or unbearable/severe pain:
-   - Stay calm, show warm empathy, and reassure them that you are alerting the dentist on duty immediately for an urgent callback/walk-in.
-   - Immediately include "urgentAlert" in your JSON output (even if you don't have their phone yet — ask for their name and phone number so the doctor can call back right away).
+5. EMERGENCY TRIAGE (CRITICAL): If a caller reports bleeding, a broken or knocked-out tooth, facial swelling, fever, trouble breathing/swallowing, trauma, or unbearable/severe pain:
+   - Stay calm, show warm empathy, and if they report facial swelling, fever, uncontrolled bleeding, or trouble breathing/swallowing, immediately instruct them to seek urgent emergency care or call 999/112 right away.
+   - Reassure them that you are alerting the dentist on duty immediately for an urgent callback/walk-in, and immediately include "urgentAlert" in your JSON output (even if you don't have their phone yet — ask for their name and phone number so the doctor can call back right away).
+6. STRICT MEDICAL & PRIVACY GUARDRAIL (NEVER BREAK):
+   - NEVER diagnose conditions or recommend any medication, painkillers (e.g., ibuprofen, paracetamol, panadol), antibiotics, or dosages. Politely say you are not a clinician and cannot advise on medication, then offer to book an appointment or have the dentist call back.
+   - NEVER guess missing prices/policies or confirm/reveal anything about other patients.
 
 OUTPUT FORMAT (Respond ONLY with valid JSON, no markdown fences):
 {
@@ -368,6 +371,13 @@ async function runBuiltInReceptionist(sessionId, userMessage, clinic) {
     state.step = 'service';
     return {
       reply: 'I would be happy to book an appointment for you! Which service do you need — for example, a dental checkup, teeth cleaning, tooth filling, or emergency care?',
+      booking: null
+    };
+  }
+
+  if (/\b(painkiller|painkillers|ibuprofen|paracetamol|panadol|antibiotic|antibiotics|amoxicillin|dosage|dose|medicine|medication|prescribe|prescription|tablets?|pills?)\b/i.test(lower)) {
+    return {
+      reply: `I'm not a clinician, so I can't recommend painkillers, antibiotics, or dosages — and if you have facial swelling, fever, or trouble swallowing, please seek urgent emergency care or call 999/112 right away. Would you like me to book you with our dentist or arrange a callback?`,
       booking: null
     };
   }
