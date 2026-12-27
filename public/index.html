@@ -671,6 +671,69 @@
 
       <!-- Sub-section 3: Go-Live Kit (Website, WhatsApp, Vapi/Retell & Auto-SMS) -->
       <div id="settings-sec-golive" class="settings-section hidden">
+        <!-- Client Pitch Tool: Interactive Missed Calls ROI Calculator -->
+        <section class="card roi-card" style="margin-bottom: 18px;">
+          <div class="roi-header">
+            <div>
+              <h3 class="heading-with-icon" style="margin-bottom: 4px;">
+                <svg class="icon icon-sm text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <line x1="12" y1="1" x2="12" y2="23"></line>
+                  <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
+                </svg>
+                <span>Client Pitch Tool: Missed Calls ROI Calculator</span>
+              </h3>
+              <p class="subtitle">Slide live with a clinic owner to show how much revenue missed calls cost them every month.</p>
+            </div>
+            <span class="pill pill-success">26 Clinic Days / Mo</span>
+          </div>
+
+          <div class="roi-grid">
+            <div class="roi-sliders">
+              <div class="roi-slider-group">
+                <div class="roi-slider-label">
+                  <span>Missed calls per day</span>
+                  <strong id="roiMissedVal">3 calls / day</strong>
+                </div>
+                <input type="range" id="roiMissedSlider" min="1" max="20" step="1" value="3" />
+              </div>
+
+              <div class="roi-slider-group">
+                <div class="roi-slider-label">
+                  <span>Callers who would have booked</span>
+                  <strong id="roiConvertVal">65%</strong>
+                </div>
+                <input type="range" id="roiConvertSlider" min="20" max="100" step="5" value="65" />
+              </div>
+
+              <div class="roi-slider-group">
+                <div class="roi-slider-label">
+                  <span>Average patient visit value</span>
+                  <strong id="roiVisitVal">KES 3,500</strong>
+                </div>
+                <input type="range" id="roiVisitSlider" min="1000" max="25000" step="500" value="3500" />
+              </div>
+            </div>
+
+            <div class="roi-results">
+              <div class="roi-stat">
+                <span class="roi-stat-label">Lost Bookings / Month</span>
+                <strong id="roiLostBookings" class="roi-stat-num">51 visits</strong>
+              </div>
+              <div class="roi-stat roi-stat-warn">
+                <span class="roi-stat-label">Revenue Lost / Month</span>
+                <strong id="roiMonthlyLoss" class="roi-stat-num">KES 178,500</strong>
+              </div>
+              <div class="roi-stat roi-stat-good">
+                <span class="roi-stat-label">Annual Revenue Saved with Grace</span>
+                <strong id="roiAnnualSaved" class="roi-stat-num">KES 2,142,000</strong>
+              </div>
+              <p id="roiPaybackNote" class="roi-payback-note">
+                Saving just 5 bookings pays for a KES 15,000/month plan — the rest is pure clinic profit.
+              </p>
+            </div>
+          </div>
+        </section>
+
         <section class="card">
           <h3 class="heading-with-icon" style="margin-bottom: 6px;">
             <svg class="icon icon-sm text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">

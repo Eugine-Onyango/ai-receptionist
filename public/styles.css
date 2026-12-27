@@ -299,6 +299,124 @@ body {
   color: var(--accent-text);
 }
 
+/* Client Pitch Tool: Missed Calls ROI Calculator */
+.roi-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.roi-grid {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 18px;
+  align-items: stretch;
+}
+
+@media (max-width: 780px) {
+  .roi-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.roi-sliders {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  background: var(--surface-inset);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 16px;
+}
+
+.roi-slider-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.roi-slider-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.roi-slider-label strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.roi-sliders input[type="range"] {
+  width: 100%;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.roi-results {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  align-content: start;
+}
+
+.roi-stat {
+  background: var(--surface-inset);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.roi-stat-good {
+  grid-column: 1 / -1;
+  background: var(--primary-soft);
+  border-color: var(--primary-border);
+}
+
+.roi-stat-warn {
+  background: var(--warning-soft);
+  border-color: var(--warning-border);
+}
+
+.roi-stat-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.roi-stat-num {
+  font-size: 1.24rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.roi-stat-warn .roi-stat-num {
+  color: var(--warning-text);
+}
+
+.roi-stat-good .roi-stat-num {
+  font-size: 1.48rem;
+  color: var(--primary-text);
+}
+
+.roi-payback-note {
+  grid-column: 1 / -1;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+  margin-top: 2px;
+}
+
 h1, h2, h3, h4 {
   letter-spacing: -0.018em;
 }
