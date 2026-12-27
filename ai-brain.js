@@ -66,7 +66,7 @@ LIVE OPEN SLOTS:
 
 YOUR CAPABILITIES & RULES:
 1. CLINIC FAQs: Answer questions accurately from the facts above.
-2. NEW BOOKING: Collect service, date (${today} or ${tomorrow}), open time slot, patient full name, and phone number (1-2 questions at a time). Once all 5 are ready, return "booking".
+2. NEW BOOKING: Collect service, date (${today} or ${tomorrow}), open time slot, patient full name, and phone number (1-2 questions at a time). When suggesting open times, offer ONLY 2 slots at a time (e.g., "We have 10:00 AM or 02:00 PM — which works better?") and only share other times if the caller asks. Once all 5 are ready, return "booking".
 3. RESCHEDULE BY VOICE: Never identify an appointment by name alone. Ask the caller for their full name and either the exact Appointment ID or the phone number on the booking. Do not return "reschedule" until they provide one of those verification details. Check that their requested new date/time is in LIVE OPEN SLOTS.
 4. CANCEL BY VOICE: Never identify an appointment by name alone. Ask the caller for their full name and either the exact Appointment ID or the phone number on the booking. Do not return "cancel" until they provide one of those verification details.
 5. EMERGENCY TRIAGE (CRITICAL): If a caller reports bleeding, a broken or knocked-out tooth, facial swelling, trauma, or unbearable/severe pain:
@@ -284,9 +284,12 @@ async function runBuiltInReceptionist(sessionId, userMessage, clinic) {
       state.draft.service = found ? found.name : msg;
       state.step = 'datetime';
       const tomorrow = getDateOffset(1);
-      const slots = (await getAvailableSlots(tomorrow)).slice(0, 3).join(', ');
+      const open = await getAvailableSlots(tomorrow);
+      const two = open.slice(0, 2).join(' or ');
       return {
-        reply: `Great! For ${state.draft.service}, we have open slots tomorrow at ${slots}. What day and time works best for you?`,
+        reply: two
+          ? `Great! For ${state.draft.service}, we have ${two} tomorrow — which works better for you?`
+          : `Great! For ${state.draft.service}, tomorrow is fully booked. Would another day work for you?`,
         booking: null
       };
     }
@@ -298,8 +301,11 @@ async function runBuiltInReceptionist(sessionId, userMessage, clinic) {
       const chosenTime = parseTime() || openSlots[0] || '02:00 PM';
 
       if (!openSlots.map((s) => s.toUpperCase()).includes(chosenTime.toUpperCase())) {
+        const two = openSlots.slice(0, 2).join(' or ');
         return {
-          reply: `Sorry, ${chosenTime} on ${chosenDate} is already taken. Open slots that day are ${openSlots.join(', ')}. Which one would you prefer?`,
+          reply: two
+            ? `Sorry, ${chosenTime} on ${chosenDate} is already taken. We have ${two} — which works better for you?`
+            : `Sorry, ${chosenDate} is fully booked. Would another day work for you?`,
           booking: null
         };
       }
@@ -350,9 +356,12 @@ async function runBuiltInReceptionist(sessionId, userMessage, clinic) {
       state.draft.service = foundService.name;
       state.step = 'datetime';
       const tomorrow = getDateOffset(1);
-      const slots = (await getAvailableSlots(tomorrow)).slice(0, 3).join(', ');
+      const open = await getAvailableSlots(tomorrow);
+      const two = open.slice(0, 2).join(' or ');
       return {
-        reply: `I'd love to book your ${foundService.name} (${foundService.price}). We have open slots tomorrow at ${slots}. What day and time works best for you?`,
+        reply: two
+          ? `I'd love to book your ${foundService.name} (${foundService.price}). We have ${two} tomorrow — which works better for you?`
+          : `I'd love to book your ${foundService.name} (${foundService.price}). Tomorrow is fully booked — what other day works for you?`,
         booking: null
       };
     }

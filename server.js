@@ -646,8 +646,14 @@ app.post('/api/webhooks/check-slots', wrap(async (req, res) => {
   const date = normalizeDateInput(args.date);
   const available = await getAvailableSlots(date);
   const { clinic } = await getDb();
+  const morningSlot = available.find((s) => s.endsWith('AM'));
+  const afternoonSlot = available.find((s) => s.endsWith('PM'));
+  const suggestedPair = morningSlot && afternoonSlot
+    ? [morningSlot, afternoonSlot]
+    : available.slice(0, 2);
+  const suggestedText = suggestedPair.join(' or ');
   const message = available.length
-    ? `Today is ${today} (Nairobi time). Open slots at ${clinic.name} on ${date} are: ${available.join(', ')}. Use exact date ${date} and exact time (e.g. ${available[0]}) when calling book_appointment.`
+    ? `Today is ${today} (Nairobi time). On ${date}, suggest ONLY 2 slots first: "${suggestedText} — which works better?" (Full open list if caller asks for other times: ${available.join(', ')}). Use exact date ${date} and exact time (e.g. ${suggestedPair[0]}) when calling book_appointment.`
     : `Today is ${today} (Nairobi time). Sorry, ${clinic.name} is fully booked on ${date}. Please check another day.`;
 
   return sendPhoneToolResponse(res, {
