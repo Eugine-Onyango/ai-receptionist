@@ -517,6 +517,7 @@
 
             <div id="aptFilterGroup" class="filter-pills">
               <button type="button" class="filter-pill active" data-status-filter="All">All</button>
+              <button type="button" class="filter-pill filter-pill-approval" data-status-filter="Pending">Pending</button>
               <button type="button" class="filter-pill" data-status-filter="Confirmed">Confirmed</button>
               <button type="button" class="filter-pill" data-status-filter="Checked In">Checked In</button>
               <button type="button" class="filter-pill" data-status-filter="Completed">Completed</button>
@@ -614,6 +615,21 @@
               <label class="field">
                 <span>Accepted Insurance</span>
                 <input type="text" id="setInsurance" required />
+              </label>
+            </div>
+            <div class="approval-mode-card">
+              <div class="approval-mode-copy">
+                <div class="approval-mode-head">
+                  <span class="approval-mode-pill">Approval Mode</span>
+                  <strong>Require Staff Approval ("Request-Only" Mode)</strong>
+                </div>
+                <p class="subtitle">
+                  Off by default (Auto-Book). Turn ON for cautious clinics on Week 1 so Grace logs bookings as <strong>Pending</strong> for 1-click staff approval.
+                </p>
+              </div>
+              <label class="approval-switch" aria-label="Require Staff Approval">
+                <input type="checkbox" id="setRequireApproval" />
+                <span class="approval-slider"></span>
               </label>
             </div>
             <div class="form-actions">

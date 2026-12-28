@@ -156,6 +156,7 @@ const mapClinicFromRow = (r) => ({
   phone: r.phone,
   hours: r.hours,
   insurance: r.insurance,
+  requireApproval: Boolean(r.require_approval),
   doctors: Array.isArray(r.doctors) ? r.doctors : [],
   services: Array.isArray(r.services) ? r.services : []
 });
@@ -296,6 +297,8 @@ async function createAppointment(input) {
     : '';
   const { date, time } = validated;
   const id = generateId('APT');
+  const { clinic } = await getDb();
+  const initialStatus = input.status || (clinic.requireApproval ? 'Pending' : 'Confirmed');
 
   if (getSupabaseConfig()) {
     try {
@@ -309,7 +312,7 @@ async function createAppointment(input) {
           service: (input.service || '').trim() || 'Dental Checkup & Consultation',
           date,
           time,
-          status: 'Confirmed',
+          status: initialStatus,
           source: input.source || 'AI Receptionist',
           notes: (input.notes || '').trim() || 'Booked via AI Receptionist',
           insurance_provider: insuranceProvider
@@ -337,7 +340,7 @@ async function createAppointment(input) {
     service: (input.service || '').trim() || 'Dental Checkup & Consultation',
     date,
     time,
-    status: 'Confirmed',
+    status: initialStatus,
     source: input.source || 'AI Receptionist',
     notes: (input.notes || '').trim() || 'Booked via AI Receptionist',
     insuranceProvider,
@@ -620,6 +623,7 @@ async function updateClinicProfile(updates) {
         phone: merged.phone,
         hours: merged.hours,
         insurance: merged.insurance,
+        require_approval: Boolean(merged.requireApproval),
         doctors: merged.doctors,
         services: merged.services,
         updated_at: new Date().toISOString()

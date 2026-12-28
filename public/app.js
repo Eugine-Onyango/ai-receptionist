@@ -102,6 +102,7 @@ const setLocationEl = document.getElementById('setLocation');
 const setPhoneEl = document.getElementById('setPhone');
 const setHoursEl = document.getElementById('setHours');
 const setInsuranceEl = document.getElementById('setInsurance');
+const setRequireApprovalEl = document.getElementById('setRequireApproval');
 const clinicSaveMsgEl = document.getElementById('clinicSaveMsg');
 const geminiForm = document.getElementById('geminiForm');
 const geminiStatusBoxEl = document.getElementById('geminiStatusBox');
@@ -673,9 +674,11 @@ function renderAppointmentsTable() {
 
     // Primary inline actions: status-advance + WA (always useful)
     // Secondary overflow items: .ics, Cancel, Delete
-    const doneBtn = apt.status !== 'Completed'
-      ? `<button class="btn btn-secondary btn-xs" data-act="Completed" data-id="${escapeHtml(apt.id)}" title="Mark as completed">Done</button>`
-      : '';
+    const doneBtn = apt.status === 'Pending'
+      ? `<button class="btn btn-approve btn-xs" data-act="Confirmed" data-id="${escapeHtml(apt.id)}" title="Approve pending booking request">Approve</button>`
+      : apt.status !== 'Completed'
+        ? `<button class="btn btn-secondary btn-xs" data-act="Completed" data-id="${escapeHtml(apt.id)}" title="Mark as completed">Done</button>`
+        : '';
     const waHref = escapeHtml(buildWhatsAppLink(apt.phone, buildConfirmMsg(apt)));
 
     const statusCss = String(apt.status || 'Confirmed').replace(/\s+/g, '-');
@@ -863,6 +866,7 @@ function populateSettings(c) {
   setPhoneEl.value = c.phone || '';
   setHoursEl.value = c.hours || '';
   setInsuranceEl.value = c.insurance || '';
+  if (setRequireApprovalEl) setRequireApprovalEl.checked = Boolean(c.requireApproval);
 
   servicesPreviewListEl.innerHTML = '';
   (c.services || []).forEach((s, idx) => {
@@ -1153,7 +1157,8 @@ clinicSettingsForm.addEventListener('submit', async (e) => {
       location: setLocationEl.value.trim(),
       phone: setPhoneEl.value.trim(),
       hours: setHoursEl.value.trim(),
-      insurance: setInsuranceEl.value.trim()
+      insurance: setInsuranceEl.value.trim(),
+      requireApproval: Boolean(setRequireApprovalEl?.checked)
     })
   });
   if (res.ok) {

@@ -8,6 +8,7 @@ const clinicProfile = {
   phone: '+254 712 345 678',
   hours: 'Mon-Fri: 8:00 AM - 6:00 PM | Sat: 9:00 AM - 4:00 PM | Sun: Closed',
   insurance: 'SHA, Jubilee, AAR, Britam, CIC, Madison, and APA Insurance',
+  requireApproval: false,
   doctors: [
     'Dr. Wanjiku Kamau (Lead Dentist)',
     'Dr. Brian Ochieng (Orthodontist)'

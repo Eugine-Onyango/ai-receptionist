@@ -449,7 +449,7 @@ app.post('/api/appointments', requireStaff, wrap(async (req, res) => {
   res.status(201).json(result.appointment);
 }));
 
-const VALID_APPOINTMENT_STATUSES = ['Confirmed', 'Checked In', 'Completed', 'No-Show', 'Cancelled'];
+const VALID_APPOINTMENT_STATUSES = ['Pending', 'Confirmed', 'Checked In', 'Completed', 'No-Show', 'Cancelled'];
 
 app.patch('/api/appointments/:id', requireStaff, wrap(async (req, res) => {
   const { status, assignedDoctor, insuranceProvider, notes } = req.body || {};
@@ -702,8 +702,13 @@ app.post('/api/webhooks/phone-booking', wrap(async (req, res) => {
   }
 
   const { clinic } = await getDb();
-  const spoken = `Confirmed! ${result.appointment.patientName} is booked at ${clinic.name} for ${result.appointment.service} on ${result.appointment.date} at ${result.appointment.time}.`;
-  const smsBody = `Hi ${result.appointment.patientName}, your appointment at ${clinic.name} for ${result.appointment.service} is CONFIRMED for ${result.appointment.date} at ${result.appointment.time}. Location: ${clinic.location}. Need changes? Call ${clinic.phone}.`;
+  const isPending = result.appointment.status === 'Pending';
+  const spoken = isPending
+    ? `Request received! I've logged ${result.appointment.patientName}'s request at ${clinic.name} for ${result.appointment.service} on ${result.appointment.date} at ${result.appointment.time}. Our front desk will confirm shortly.`
+    : `Confirmed! ${result.appointment.patientName} is booked at ${clinic.name} for ${result.appointment.service} on ${result.appointment.date} at ${result.appointment.time}.`;
+  const smsBody = isPending
+    ? `Hi ${result.appointment.patientName}, we received your request at ${clinic.name} for ${result.appointment.service} on ${result.appointment.date} at ${result.appointment.time}. Our front desk will confirm shortly.`
+    : `Hi ${result.appointment.patientName}, your appointment at ${clinic.name} for ${result.appointment.service} is CONFIRMED for ${result.appointment.date} at ${result.appointment.time}. Location: ${clinic.location}. Need changes? Call ${clinic.phone}.`;
   const smsDelivery = await sendAutoSms(result.appointment.phone, smsBody);
 
   return sendPhoneToolResponse(res, {
