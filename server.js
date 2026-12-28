@@ -315,18 +315,32 @@ function splitTtsChunks(text, maxLen = 180) {
   return chunks;
 }
 
+function detectTtsLang(text, requestedLang) {
+  const allowed = ['en', 'de', 'sw'];
+  const cleanReq = String(requestedLang || '').trim().toLowerCase().slice(0, 2);
+  if (allowed.includes(cleanReq)) return cleanReq;
+  if (/[äöüßÄÖÜ]/.test(text) || /\b(hallo|guten|termin|zahnarzt|zahnreinigung|schmerzen|bitte|danke|gerne|möchte|moechte|können|heute|morgen|uhr|praxis|telefonnummer|willkommen|entschuldigung)\b/i.test(text)) {
+    return 'de';
+  }
+  if (/\b(habari|jambo|asante|karibu|tafadhali|miadi|meno|daktari|kesho|sawa)\b/i.test(text)) {
+    return 'sw';
+  }
+  return 'en';
+}
+
 app.get('/api/tts', wrap(async (req, res) => {
   const text = String(req.query.text || '').trim().slice(0, 900);
   if (!text) {
     return res.status(400).json({ error: 'text query parameter is required.' });
   }
 
+  const tl = detectTtsLang(text, req.query.lang);
   const chunks = splitTtsChunks(text, 180);
   const buffers = [];
 
   for (const chunk of chunks) {
     const ttsUrl =
-      `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=en&q=${encodeURIComponent(chunk)}`;
+      `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${tl}&q=${encodeURIComponent(chunk)}`;
     const response = await fetch(ttsUrl, {
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'

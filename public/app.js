@@ -1308,7 +1308,7 @@ if (copyVapiPromptBtn) {
     const c = clinic || {};
     const services = (c.services || []).map((s) => `- ${s.name}: ${s.price} (${s.duration})`).join('\n');
     const prompt = `You are ${c.receptionistName || 'Grace'}, the warm, polite AI phone receptionist for ${c.name || 'Amani Dental Care'}.
-Keep replies short (1-2 sentences) and natural. You understand English, Swahili, and Kenyan Sheng.
+Keep replies short (1-2 sentences) and natural. You fluently understand and reply in English, Swahili, Kenyan Sheng, and German (Deutsch) — always match the caller's language.
 Location: ${c.location || ''}
 Hours: ${c.hours || ''}
 Insurance: ${c.insurance || ''}
@@ -1577,7 +1577,8 @@ function startListening({ isRetry = false } = {}) {
   clearSpeechSilenceTimer();
 
   recognition = new SpeechRecognition();
-  recognition.lang = 'en-US';
+  const voiceLangEl = document.getElementById('voiceLangSelect');
+  recognition.lang = (voiceLangEl && voiceLangEl.value) ? voiceLangEl.value : 'en-US';
   recognition.continuous = true;
   recognition.interimResults = true;
   recognition.maxAlternatives = 1;
